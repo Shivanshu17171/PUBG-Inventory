@@ -6,7 +6,7 @@
 #include "GameFramework/Actor.h"
 #include "ItemDefinition.generated.h"
 
-UCLASS(Abstract , Blueprintable)
+UCLASS(Blueprintable)
 class PUBGINVENTORY_API AItemDefinition : public AActor
 {
 	GENERATED_BODY()
@@ -16,9 +16,11 @@ public:
 	AItemDefinition();
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	class UStaticMeshComponent* Mesh;
+	UStaticMeshComponent* Mesh;
 
-	
+
+
+	virtual void BeginPlay() override;
 
 
 };

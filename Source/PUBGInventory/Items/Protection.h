@@ -4,7 +4,6 @@
 
 #include "CoreMinimal.h"
 #include "ItemDefinition/ItemDefinition.h"
-
 #include "Protection.generated.h"
 
 /**
@@ -19,5 +18,7 @@ protected:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	class UPProtectionItemData* ProtectionItemData;
+
+	void SetItemStaticMesh();
 	
 };

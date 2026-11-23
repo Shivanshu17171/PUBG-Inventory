@@ -2,4 +2,9 @@
 
 
 #include "Items/Protection.h"
+#include "ItemData/PProtectionItemData.h"
 
+void AProtection::SetItemStaticMesh()
+{
+	Mesh->SetStaticMesh(ProtectionItemData->ItemMesh);
+}

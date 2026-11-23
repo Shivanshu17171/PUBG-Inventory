@@ -10,8 +10,15 @@ AItemDefinition::AItemDefinition()
 	PrimaryActorTick.bCanEverTick = false;
 
 	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
+		
+}
 
+void AItemDefinition::BeginPlay()
+{
 	
 }
+
+
+
 
 

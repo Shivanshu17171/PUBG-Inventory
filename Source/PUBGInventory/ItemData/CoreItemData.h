@@ -37,5 +37,10 @@ public:
 
 	UPROPERTY(BlueprintReadWrite, EditAnywhere)
 	int32 ItemWeight;
+
+	UPROPERTY(BlueprintReadWrite, EditAnywhere)
+	UStaticMesh* ItemMesh;
+
+
 	
 };

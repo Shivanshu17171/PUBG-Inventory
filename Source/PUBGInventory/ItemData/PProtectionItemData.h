@@ -4,7 +4,9 @@
 
 #include "CoreMinimal.h"
 #include "ItemData/CoreItemData.h"
+#include "Enums/ArmorType.h"
 #include "PProtectionItemData.generated.h"
+
 
 /**
  * 
@@ -20,6 +22,15 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	int32 CurremtShieldMultiplier;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	EArmorType ArmorType;
+
+
+
+
+
+	
 
 
 };

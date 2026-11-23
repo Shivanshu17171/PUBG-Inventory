@@ -15,8 +15,7 @@ class PUBGINVENTORY_API UPBagData : public UCoreItemData
 	GENERATED_BODY()
 
 public:
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	class UStaticMesh* BagMesh;
+
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	FName BagSocketName = "Spine";
@@ -26,7 +25,6 @@ public:
 
 
 	// Getter Functions
-
 	int GetWeightThisBagCanCarry();
 
 

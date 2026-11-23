@@ -4,13 +4,14 @@
 #include "Items/Bag.h"
 #include "ItemData/PBagData.h"
 
-void ABag::OnConstruction(const FTransform& Transform)
+void ABag::BeginPlay()
 {
-	Super::OnConstruction(Transform);
+	Super::BeginPlay();
 
-	if (Mesh && BagData && BagData->BagMesh)
-	{
-		Mesh->SetStaticMesh(BagData->BagMesh);
-	}
+}
+
+void ABag::SetItemMesh()
+{
+	Mesh->SetStaticMesh(BagData->ItemMesh);
 }
 
