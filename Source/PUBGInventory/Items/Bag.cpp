@@ -7,6 +7,7 @@
 void ABag::BeginPlay()
 {
 	Super::BeginPlay();
+	SetItemMesh();
 
 }
 

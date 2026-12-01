@@ -10,13 +10,14 @@ AItemDefinition::AItemDefinition()
 	PrimaryActorTick.bCanEverTick = false;
 
 	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
-		
+	CollisionBox = CreateDefaultSubobject<UBoxComponent>(TEXT("CollisionBox"));		
 }
 
 void AItemDefinition::BeginPlay()
 {
-	
+	Super::BeginPlay();
 }
+
 
 
 

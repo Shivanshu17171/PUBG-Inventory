@@ -20,8 +20,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	int32 TotalShieldMultiplier;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	int32 CurremtShieldMultiplier;
+	
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	EArmorType ArmorType;

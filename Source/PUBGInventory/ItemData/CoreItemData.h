@@ -21,7 +21,7 @@ public:
 	FText ItenName;
 
 	UPROPERTY(BlueprintReadWrite, EditAnywhere)
-	FText ItemDefinition;
+	FText ItemDescription;
 
 	UPROPERTY(BlueprintReadWrite, EditAnywhere)
 	UTexture2D* ItemIcon;
@@ -32,8 +32,7 @@ public:
 	UPROPERTY(BlueprintReadWrite, EditAnywhere)
 	int32 ItemStackSize;
 
-	UPROPERTY(BlueprintReadWrite, EditAnywhere)
-	int32 ItemCount;
+
 
 	UPROPERTY(BlueprintReadWrite, EditAnywhere)
 	int32 ItemWeight;

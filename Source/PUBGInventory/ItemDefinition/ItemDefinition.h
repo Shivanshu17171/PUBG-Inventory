@@ -4,10 +4,12 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Enums/ItemType.h"
+#include "Interfaces/InventoryItemInterface.h"
 #include "ItemDefinition.generated.h"
 
 UCLASS(Blueprintable)
-class PUBGINVENTORY_API AItemDefinition : public AActor
+class PUBGINVENTORY_API AItemDefinition : public AActor, public IInventoryItemInterface
 {
 	GENERATED_BODY()
 	
@@ -18,9 +20,18 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	UStaticMeshComponent* Mesh;
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	class UBoxComponent* CollisionBox;
 
+	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "ItemDetails")
+	int32 CurrentItemCount;
+
+	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "ItemDetails")
+	EItemType ItemType;
 
 	virtual void BeginPlay() override;
+
+
 
 
 };

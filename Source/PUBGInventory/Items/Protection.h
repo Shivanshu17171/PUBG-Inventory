@@ -9,6 +9,16 @@
 /**
  * 
  */
+
+USTRUCT(BlueprintType)
+
+struct FProtectionReadWriteData
+{
+	GENERATED_BODY()
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	int32 CurrentShieldMultiplier;
+};
+
 UCLASS()
 class PUBGINVENTORY_API AProtection : public AItemDefinition
 {

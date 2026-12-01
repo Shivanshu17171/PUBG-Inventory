@@ -10,6 +10,8 @@
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "InputActionValue.h"
+#include "Interfaces/InventoryItemInterface.h"
+#include "ActorComponents/InventroryComponent.h"
 #include "PUBGInventory.h"
 
 APUBGInventoryCharacter::APUBGInventoryCharacter()
@@ -48,6 +50,11 @@ APUBGInventoryCharacter::APUBGInventoryCharacter()
 
 	// Note: The skeletal mesh and anim blueprint references on the Mesh component (inherited from Character) 
 	// are set in the derived blueprint asset named ThirdPersonCharacter (to avoid direct content references in C++)
+
+	GetCapsuleComponent()->OnComponentBeginOverlap.AddDynamic(this, &APUBGInventoryCharacter::OnBeginOverlap);
+
+
+	InventoryComponent = CreateDefaultSubobject<UInventroryComponent>(TEXT("InventoryComponent"));
 }
 
 void APUBGInventoryCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
@@ -131,3 +138,13 @@ void APUBGInventoryCharacter::DoJumpEnd()
 	// signal the character to stop jumping
 	StopJumping();
 }
+
+void APUBGInventoryCharacter::OnBeginOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
+{
+	if (OtherActor && OtherActor->Implements<UInventoryItemInterface>())
+	{
+		UE_LOG(LogTemp, Error, TEXT("'%s' has overlapped with an inventory item: '%s'"), *GetNameSafe(this), *GetNameSafe(OtherActor));
+		OnItemOverlap.Broadcast(OtherActor);
+	}
+}
+
