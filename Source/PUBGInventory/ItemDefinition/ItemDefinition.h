@@ -29,6 +29,12 @@ public:
 	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "ItemDetails")
 	EItemType ItemType;
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	bool bIsAttachable;	
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName AttachSocketName;
+
 	virtual void BeginPlay() override;
 
 

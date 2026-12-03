@@ -143,7 +143,7 @@ void APUBGInventoryCharacter::OnBeginOverlap(UPrimitiveComponent* OverlappedComp
 {
 	if (OtherActor && OtherActor->Implements<UInventoryItemInterface>())
 	{
-		UE_LOG(LogTemp, Error, TEXT("'%s' has overlapped with an inventory item: '%s'"), *GetNameSafe(this), *GetNameSafe(OtherActor));
+		//UE_LOG(LogTemp, Error, TEXT("'%s' has overlapped with an inventory item: '%s'"), *GetNameSafe(this), *GetNameSafe(OtherActor));
 		OnItemOverlap.Broadcast(OtherActor);
 	}
 }

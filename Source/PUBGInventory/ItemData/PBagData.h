@@ -16,10 +16,7 @@ class PUBGINVENTORY_API UPBagData : public UCoreItemData
 
 public:
 
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	FName BagSocketName = "Spine";
-	
+		
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	int32 WeightThisBagCanCarry;
 
