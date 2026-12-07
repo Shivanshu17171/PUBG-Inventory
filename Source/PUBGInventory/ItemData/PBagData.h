@@ -18,11 +18,12 @@ public:
 
 		
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	int32 WeightThisBagCanCarry;
+	float WeightThisBagCanCarry = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	int32 Level = 1;
 
 
-	// Getter Functions
-	int GetWeightThisBagCanCarry();
 
 
 

@@ -13,6 +13,9 @@ void ABag::BeginPlay()
 
 void ABag::SetItemMesh()
 {
-	Mesh->SetStaticMesh(BagData->ItemMesh);
+	if (Mesh && BagData)
+	{
+		Mesh->SetStaticMesh(BagData->ItemMesh);
+	}
 }
 

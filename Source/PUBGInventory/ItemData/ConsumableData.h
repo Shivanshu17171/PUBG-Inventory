@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Engine/DataAsset.h"
+#include "ItemData/CoreItemData.h"
 #include "Enums/ConsumableType.h"
 #include "ConsumableData.generated.h"
 
@@ -11,10 +11,11 @@
  * 
  */
 UCLASS()
-class PUBGINVENTORY_API UConsumableData : public UPrimaryDataAsset
+class PUBGINVENTORY_API UConsumableData : public UCoreItemData
 {
 	GENERATED_BODY()
 
+public:
 	UPROPERTY(EditAnywhere)
 	EConsumableType ConsumableType;
 

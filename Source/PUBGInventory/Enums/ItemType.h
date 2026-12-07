@@ -8,6 +8,7 @@
 UENUM(BlueprintType)
 enum class EItemType : uint8
 {
+    None,
     Bag,
     Armor,
 	Weapon,

@@ -4,7 +4,6 @@
 
 #include "CoreMinimal.h"
 #include "Items/Consumable.h"
-#include "ItemData/PInstantHealData.h"
 #include "InstantHeal.generated.h"
 
 /**
@@ -15,7 +14,5 @@ class PUBGINVENTORY_API AInstantHeal : public AConsumable
 {
 	GENERATED_BODY()
 
-	UPROPERTY(EditAnywhere)
-	class UPInstantHealData* IntantHealData;
 	
 };

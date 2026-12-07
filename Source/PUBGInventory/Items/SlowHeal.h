@@ -4,7 +4,6 @@
 
 #include "CoreMinimal.h"
 #include "Items/Consumable.h"
-#include "ItemData/PSlowHealData.h"
 #include "SlowHeal.generated.h"
 
 /**
@@ -15,8 +14,6 @@ class PUBGINVENTORY_API ASlowHeal : public AConsumable
 {
 	GENERATED_BODY()
 
-	UPROPERTY(EditAnywhere)
-	class UPSlowHealData* SlowHealData;
 
 
 	

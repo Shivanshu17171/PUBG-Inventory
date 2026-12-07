@@ -15,7 +15,12 @@ class PUBGINVENTORY_API AConsumable : public AItemDefinition
 {
 	GENERATED_BODY()
 
+public:
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	class UConsumableData* ConsumableData;
 
+	virtual void BeginPlay() override;
 
-	
+	/** Uses the mesh from ConsumableData (same as bags and armor) */
+	void SetItemMesh();
 };

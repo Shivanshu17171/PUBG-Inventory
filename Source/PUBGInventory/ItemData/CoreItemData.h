@@ -6,6 +6,8 @@
 #include "Engine/DataAsset.h"
 #include "CoreItemData.generated.h"
 
+class AItemDefinition;
+
 /**
  * 
  */
@@ -18,7 +20,7 @@ class PUBGINVENTORY_API UCoreItemData : public UPrimaryDataAsset
 	// Item Common Data
 public:
 	UPROPERTY(BlueprintReadWrite, EditAnywhere)
-	FText ItenName;
+	FText ItemName;
 
 	UPROPERTY(BlueprintReadWrite, EditAnywhere)
 	FText ItemDescription;
@@ -34,11 +36,16 @@ public:
 
 
 
+	/** Weight of one item. Total weight = count x ItemWeight */
 	UPROPERTY(BlueprintReadWrite, EditAnywhere)
-	int32 ItemWeight;
+	float ItemWeight = 0.f;
 
 	UPROPERTY(BlueprintReadWrite, EditAnywhere)
 	UStaticMesh* ItemMesh;
+
+	/** Actor class spawned in the world when this item is dropped from the inventory */
+	UPROPERTY(BlueprintReadWrite, EditAnywhere)
+	TSubclassOf<AItemDefinition> WorldItemClass;
 
 
 	

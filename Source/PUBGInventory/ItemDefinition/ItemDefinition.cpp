@@ -2,6 +2,8 @@
 
 
 #include "ItemDefinition/ItemDefinition.h"
+#include "Components/BoxComponent.h"
+#include "Components/StaticMeshComponent.h"
 
 // Sets default values
 AItemDefinition::AItemDefinition()
@@ -10,7 +12,13 @@ AItemDefinition::AItemDefinition()
 	PrimaryActorTick.bCanEverTick = false;
 
 	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
-	CollisionBox = CreateDefaultSubobject<UBoxComponent>(TEXT("CollisionBox"));		
+	SetRootComponent(Mesh);
+	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	CollisionBox = CreateDefaultSubobject<UBoxComponent>(TEXT("CollisionBox"));
+	CollisionBox->SetupAttachment(Mesh);
+	CollisionBox->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	CollisionBox->SetCollisionResponseToAllChannels(ECR_Overlap);
 }
 
 void AItemDefinition::BeginPlay()

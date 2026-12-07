@@ -35,7 +35,7 @@ public:
 
 	/**Inventory Component */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta = (AllowPrivateAccess = "true"))
-	class UInventroryComponent* InventoryComponent;
+	class UInventoryComponent* InventoryComponent;
 
 protected:
 
@@ -114,5 +114,15 @@ public:
 	// Delegates
 	DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnItemOverlap, AActor*, OverlappedActor);
 	FOnItemOverlap OnItemOverlap;
+
+public:
+
+	//Player attributes
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	float MaxHealth = 100.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	float CurrentHealth = 100.f;
 };
 

@@ -11,7 +11,7 @@
 #include "EnhancedInputSubsystems.h"
 #include "InputActionValue.h"
 #include "Interfaces/InventoryItemInterface.h"
-#include "ActorComponents/InventroryComponent.h"
+#include "ActorComponents/InventoryComponent.h"
 #include "PUBGInventory.h"
 
 APUBGInventoryCharacter::APUBGInventoryCharacter()
@@ -54,7 +54,7 @@ APUBGInventoryCharacter::APUBGInventoryCharacter()
 	GetCapsuleComponent()->OnComponentBeginOverlap.AddDynamic(this, &APUBGInventoryCharacter::OnBeginOverlap);
 
 
-	InventoryComponent = CreateDefaultSubobject<UInventroryComponent>(TEXT("InventoryComponent"));
+	InventoryComponent = CreateDefaultSubobject<UInventoryComponent>(TEXT("InventoryComponent"));
 }
 
 void APUBGInventoryCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)

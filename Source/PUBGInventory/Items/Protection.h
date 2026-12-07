@@ -12,7 +12,7 @@
 
 USTRUCT(BlueprintType)
 
-struct FProtectionReadWriteData
+struct FArmorUpdateData
 {
 	GENERATED_BODY()
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
@@ -24,10 +24,14 @@ class PUBGINVENTORY_API AProtection : public AItemDefinition
 {
 	GENERATED_BODY()
 
-protected:
+public:
+	virtual void BeginPlay() override;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	class UPProtectionItemData* ProtectionItemData;
+	class UPProtectionItemData* ArmorData;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FArmorUpdateData ArmorUpdateData;
 
 	void SetItemStaticMesh();
 	

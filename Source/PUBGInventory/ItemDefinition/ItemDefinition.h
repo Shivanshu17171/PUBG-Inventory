@@ -4,7 +4,6 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
-#include "Enums/ItemType.h"
 #include "Interfaces/InventoryItemInterface.h"
 #include "ItemDefinition.generated.h"
 
@@ -26,14 +25,14 @@ public:
 	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "ItemDetails")
 	int32 CurrentItemCount;
 
-	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "ItemDetails")
-	EItemType ItemType;
-
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	bool bIsAttachable;	
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	FName AttachSocketName;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	int32 ItemID;
 
 	virtual void BeginPlay() override;
 

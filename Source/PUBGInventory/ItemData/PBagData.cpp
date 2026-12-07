@@ -3,9 +3,5 @@
 
 #include "ItemData/PBagData.h"
 
-int UPBagData::GetWeightThisBagCanCarry()
-{
-    return WeightThisBagCanCarry;
-}
 
 
