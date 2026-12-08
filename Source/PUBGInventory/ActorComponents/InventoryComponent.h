@@ -5,11 +5,14 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "Enums/ItemType.h"
+#include "Enums/WeaponSlot.h"
+#include "Enums/InventorySlotChange.h"
 #include "InventoryComponent.generated.h"
 
 class AItemDefinition;
 class ABag;
 class AProtection;
+class ABaseWeapon;
 class UCoreItemData;
 
 /** One slot in the bag: which item and how many */
@@ -17,6 +20,10 @@ USTRUCT(BlueprintType)
 struct FInventoryItem
 {
 	GENERATED_BODY()
+
+	/** Unique for as long as the slot exists. Use it (not the array index) to find the slot's widget. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
+	int32 SlotId = INDEX_NONE;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
 	UCoreItemData* ItemData = nullptr;
@@ -36,6 +43,13 @@ struct FInventoryUpdateData
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	float TotalWeightCarried;
 };
+
+// UI events. A null item means the slot is now empty.
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnArmorChanged, AProtection*, NewArmor);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnBagChanged, ABag*, NewBag);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnWeaponChanged, EWeaponSlot, WeaponSlot, ABaseWeapon*, NewWeapon);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnBagItemChanged, int32, SlotId, EInventorySlotChange, Change, const FInventoryItem&, Item);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnBagWeightChanged, float, CurrentWeight, float, MaxWeight);
 
 
 UCLASS( ClassGroup=(Custom), meta=(BlueprintSpawnableComponent) )
@@ -162,6 +176,12 @@ public:
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Inventory|Equipment")
 	AProtection* EquippedHelmet = nullptr;
 
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Inventory|Equipment")
+	ABaseWeapon* EquippedPrimary = nullptr;
+
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Inventory|Equipment")
+	ABaseWeapon* EquippedSecondary = nullptr;
+
 	UFUNCTION(BlueprintPure, Category = "Inventory|Equipment")
 	bool HasBag() const;
 
@@ -170,6 +190,27 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Inventory|Equipment")
 	bool HasHelmet() const;
+
+	// UI Events
+
+	UPROPERTY(BlueprintAssignable, Category = "Inventory|Events")
+	FOnArmorChanged OnHelmetChanged;
+
+	UPROPERTY(BlueprintAssignable, Category = "Inventory|Events")
+	FOnArmorChanged OnVestChanged;
+
+	UPROPERTY(BlueprintAssignable, Category = "Inventory|Events")
+	FOnBagChanged OnBagChanged;
+
+	/** Not fired yet: weapon pickup does not exist yet */
+	UPROPERTY(BlueprintAssignable, Category = "Inventory|Events")
+	FOnWeaponChanged OnWeaponChanged;
+
+	UPROPERTY(BlueprintAssignable, Category = "Inventory|Events")
+	FOnBagItemChanged OnBagItemChanged;
+
+	UPROPERTY(BlueprintAssignable, Category = "Inventory|Events")
+	FOnBagWeightChanged OnBagWeightChanged;
 
 	// Drop Settings
 
@@ -181,4 +222,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Inventory|Drop")
 	float DropTraceDepth = 500.f;
 
+private:
+	/** Sends the current weight and capacity to OnBagWeightChanged */
+	void BroadcastBagWeight();
+
+	/** Next SlotId to hand out; never reused */
+	int32 NextSlotId = 0;
 };

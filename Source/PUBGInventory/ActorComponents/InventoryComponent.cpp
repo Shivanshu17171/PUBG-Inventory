@@ -131,6 +131,8 @@ void UInventoryComponent::OnPlayerPickupBag(ABag* BagItem)
 	InventoryUpdateData.MaxBagSpace = BagItem->BagData->WeightThisBagCanCarry;
 	AttachItemToPlayer(BagItem);
 	OnItemPickedUp(BagItem);
+	OnBagChanged.Broadcast(EquippedBag);
+	BroadcastBagWeight();
 
 }
 
@@ -181,6 +183,8 @@ void UInventoryComponent::DropBag(ABag* BagItem)
 	EquippedBag = nullptr;
 	InventoryUpdateData.MaxBagSpace = 0;
 	DetachItemFromPlayer(BagItem);
+	OnBagChanged.Broadcast(nullptr);
+	BroadcastBagWeight();
 	PrintInventoryMessage(FString::Printf(TEXT("Dropped: %s"), *GetItemDisplayName(BagItem)), FColor::Cyan);
 }
 
@@ -276,6 +280,7 @@ void UInventoryComponent::OnPickupVest(AProtection* ArmorItem)
 	EquippedVest = ArmorItem;
 	AttachItemToPlayer(ArmorItem);
 	OnItemPickedUp(ArmorItem);
+	OnVestChanged.Broadcast(EquippedVest);
 }
 
 void UInventoryComponent::OnPickupHelmet(AProtection* ArmorItem)
@@ -284,6 +289,7 @@ void UInventoryComponent::OnPickupHelmet(AProtection* ArmorItem)
 	EquippedHelmet = ArmorItem;
 	AttachItemToPlayer(ArmorItem);
 	OnItemPickedUp(ArmorItem);
+	OnHelmetChanged.Broadcast(EquippedHelmet);
 }
 
 void UInventoryComponent::DropVest(AProtection* ArmorItem)
@@ -291,6 +297,7 @@ void UInventoryComponent::DropVest(AProtection* ArmorItem)
 	if (!IsValid(ArmorItem) || ArmorItem != EquippedVest) return;
 	EquippedVest = nullptr;
 	DetachItemFromPlayer(ArmorItem);
+	OnVestChanged.Broadcast(nullptr);
 	PrintInventoryMessage(FString::Printf(TEXT("Dropped: %s"), *GetItemDisplayName(ArmorItem)), FColor::Cyan);
 }
 
@@ -299,6 +306,7 @@ void UInventoryComponent::DropHelmet(AProtection* ArmorItem)
 	if (!IsValid(ArmorItem) || ArmorItem != EquippedHelmet) return;
 	EquippedHelmet = nullptr;
 	DetachItemFromPlayer(ArmorItem);
+	OnHelmetChanged.Broadcast(nullptr);
 	PrintInventoryMessage(FString::Printf(TEXT("Dropped: %s"), *GetItemDisplayName(ArmorItem)), FColor::Cyan);
 }
 
@@ -344,6 +352,7 @@ void UInventoryComponent::StoreItemInBag(AItemDefinition* WorldItem, UCoreItemDa
 
 	AddToItemArray(ItemData, AmountToStore);
 	InventoryUpdateData.TotalWeightCarried += ItemData->ItemWeight * AmountToStore;
+	BroadcastBagWeight();
 
 	// Leave what did not fit on the ground, otherwise remove the world actor
 	const int32 AmountLeft = AmountOnGround - AmountToStore;
@@ -397,6 +406,7 @@ void UInventoryComponent::AddToItemArray(UCoreItemData* ItemData, int32 Amount)
 			const int32 AmountToAdd = FMath::Min(AmountLeft, MaxPerSlot - Slot.Count);
 			Slot.Count += AmountToAdd;
 			AmountLeft -= AmountToAdd;
+			OnBagItemChanged.Broadcast(Slot.SlotId, EInventorySlotChange::Updated, Slot);
 		}
 	}
 
@@ -404,9 +414,16 @@ void UInventoryComponent::AddToItemArray(UCoreItemData* ItemData, int32 Amount)
 	while (AmountLeft > 0)
 	{
 		FInventoryItem NewSlot;
+		NewSlot.SlotId = NextSlotId++;
 		NewSlot.ItemData = ItemData;
 		NewSlot.Count = FMath::Min(AmountLeft, MaxPerSlot);
 		ItemArray.Add(NewSlot);
 		AmountLeft -= NewSlot.Count;
+		OnBagItemChanged.Broadcast(NewSlot.SlotId, EInventorySlotChange::Added, NewSlot);
 	}
+}
+
+void UInventoryComponent::BroadcastBagWeight()
+{
+	OnBagWeightChanged.Broadcast(InventoryUpdateData.TotalWeightCarried, InventoryUpdateData.MaxBagSpace);
 }

@@ -77,6 +77,25 @@ Single-player PUBG-style inventory in Unreal Engine 5.6. All logic in C++.
 - Bandage and first aid kit heal up to 75% max; med kit heals to 100%.
 - Energy drink and painkiller fill a boost meter that heals over time.
 
+## UI
+- All UI logic is in C++ (`Source/.../UIs`); Widget Blueprints only hold layout and styling.
+  C++ connects to named widgets (BindWidget), e.g. `ArmorPanel`, `HelmetSlot`, `ItemImage`.
+- `UInventoryUI` finds the inventory component and passes it to each panel (`InitPanel`).
+- Panels (armor, bag items; weapons later) each bind only to their own events and update only what changed
+  (no full rebuild). They unbind in NativeDestruct.
+- Empty slots hide their icon. Armor slots show the current durability number.
+- The bag item panel builds its rows once, then adds/updates/removes single rows by SlotId (SlotId -> row map).
+  Rows show icon, name and quantity; the row widget class is set in the panel's Class Defaults (Slot Widget Class).
+- Events on the inventory component (Blueprint-bindable): `OnHelmetChanged`, `OnVestChanged`, `OnBagChanged`
+  (null = removed), `OnWeaponChanged` (slot, weapon), `OnBagItemChanged` (SlotId, Added/Updated/Removed, slot),
+  `OnBagWeightChanged` (current, max).
+- Bag slots are identified by `SlotId` (never reused), not by array index.
+- A swap fires two events in the same frame: old item removed (null), then the new item.
+- Panels fill themselves once from the current state when created, then only react to events.
+- The player controller opens/closes the inventory with Tab (`ToggleInventoryAction`, `InventoryUIClass`).
+  The widget is created once on the first open, gets its inventory component from the pawn, and is then only
+  shown/hidden (so Construct and event binding run once). While open: cursor shown, camera look paused, movement allowed.
+
 ## Technical
 - The item category comes from the item's class (`ABag` → Bag, `AProtection` → Armor, `AConsumable` → Consumable, `ABaseWeapon` → Weapon). There is no hand-set Item Type field.
 - `UCoreItemData::WorldItemClass` is the actor class spawned when an item is dropped from the bag; the spawned actor gets its data set.

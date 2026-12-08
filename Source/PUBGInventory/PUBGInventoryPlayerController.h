@@ -7,7 +7,9 @@
 #include "PUBGInventoryPlayerController.generated.h"
 
 class UInputMappingContext;
+class UInputAction;
 class UUserWidget;
+class UInventoryUI;
 
 /**
  *  Basic PlayerController class for a third person game
@@ -35,10 +37,29 @@ protected:
 	/** Pointer to the mobile controls widget */
 	TObjectPtr<UUserWidget> MobileControlsWidget;
 
+	/** Opens and closes the inventory. Map it to Tab in an Input Mapping Context. */
+	UPROPERTY(EditAnywhere, Category = "Input")
+	TObjectPtr<UInputAction> ToggleInventoryAction;
+
+	/** Inventory widget to show (a Widget Blueprint whose parent class is InventoryUI) */
+	UPROPERTY(EditAnywhere, Category = "Inventory UI")
+	TSubclassOf<UInventoryUI> InventoryUIClass;
+
+	/** Created on the first open, then only shown and hidden */
+	UPROPERTY()
+	TObjectPtr<UInventoryUI> InventoryUI;
+
+	void ToggleInventory();
+	void OpenInventory();
+	void CloseInventory();
+
 	/** Gameplay initialization */
 	virtual void BeginPlay() override;
 
 	/** Input mapping context setup */
 	virtual void SetupInputComponent() override;
 
+public:
+	UFUNCTION(BlueprintPure, Category = "Inventory UI")
+	bool IsInventoryOpen() const;
 };
