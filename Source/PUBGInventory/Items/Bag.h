@@ -6,9 +6,7 @@
 #include "ItemDefinition/ItemDefinition.h"
 #include "Bag.generated.h"
 
-/**
- * 
- */
+/** Bag in the world. Equipped bags are attached to the character. */
 UCLASS()
 class PUBGINVENTORY_API ABag : public AItemDefinition
 {
@@ -18,8 +16,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	class UPBagData* BagData;
 
-	virtual void BeginPlay() override;
+	virtual UCoreItemData* GetItemData() const override;
 
-	void SetItemMesh();
-	
+protected:
+	virtual bool ApplyItemData(UCoreItemData* NewData) override;
 };

@@ -12,6 +12,7 @@ enum class EItemType : uint8
     Bag,
     Armor,
 	Weapon,
-	Consumable
+	Consumable,
+	Ammo
 };
 

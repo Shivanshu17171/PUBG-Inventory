@@ -3,19 +3,16 @@
 
 #include "Items/Consumable.h"
 #include "ItemData/ConsumableData.h"
-#include "Components/StaticMeshComponent.h"
 
-void AConsumable::BeginPlay()
+UCoreItemData* AConsumable::GetItemData() const
 {
-	Super::BeginPlay();
-	SetItemMesh();
+	return ConsumableData;
 }
 
-void AConsumable::SetItemMesh()
+bool AConsumable::ApplyItemData(UCoreItemData* NewData)
 {
-	// Keep a mesh set by hand on the Blueprint if the data asset has none
-	if (Mesh && ConsumableData && ConsumableData->ItemMesh)
-	{
-		Mesh->SetStaticMesh(ConsumableData->ItemMesh);
-	}
+	UConsumableData* TypedData = Cast<UConsumableData>(NewData);
+	if (NewData && !TypedData) return false;
+	ConsumableData = TypedData;
+	return true;
 }

@@ -5,10 +5,12 @@
 #include "CoreMinimal.h"
 #include "WeaponSlot.generated.h"
 
-/** Weapon slots in the inventory. Add Pistol, Melee, ... here later. */
+/** Weapon slots in the inventory. Each slot has its own socket on the character. */
 UENUM(BlueprintType)
 enum class EWeaponSlot : uint8
 {
 	Primary,
-	Secondary
+	Secondary,
+	Pistol,
+	Melee
 };

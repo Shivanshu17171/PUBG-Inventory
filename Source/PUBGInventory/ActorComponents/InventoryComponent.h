@@ -7,6 +7,7 @@
 #include "Enums/ItemType.h"
 #include "Enums/WeaponSlot.h"
 #include "Enums/InventorySlotChange.h"
+#include "Enums/AmmoType.h"
 #include "InventoryComponent.generated.h"
 
 class AItemDefinition;
@@ -30,18 +31,6 @@ struct FInventoryItem
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
 	int32 Count = 0;
-};
-
-USTRUCT(BlueprintType)
-struct FInventoryUpdateData
-{
-	GENERATED_BODY()
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	float MaxBagSpace;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	float TotalWeightCarried;
 };
 
 // UI events. A null item means the slot is now empty.
@@ -69,9 +58,6 @@ public:
 
 	UPROPERTY()
 	class APUBGInventoryCharacter* PUBGInventoryCharacter;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	FInventoryUpdateData InventoryUpdateData;
 
 
 	UFUNCTION()
@@ -112,10 +98,41 @@ public:
 	UFUNCTION()
 	void DropHelmet(AProtection* ArmorItem);
 
+	// Weapon Functions
+
+	/** Puts the weapon in a free slot that fits its category. Leaves it on the ground if there is none. */
+	UFUNCTION()
+	void OnPlayerOverlapWeapon(AItemDefinition* WeaponItem);
+
+	/** Puts the weapon in the slot and attaches it to that slot's socket */
+	UFUNCTION()
+	void EquipWeapon(ABaseWeapon* Weapon, EWeaponSlot WeaponSlot);
+
+	/** Drops the weapon in the slot on the ground (does nothing if the slot is empty) */
+	UFUNCTION(BlueprintCallable, Category = "Inventory|Weapons")
+	void DropWeapon(EWeaponSlot WeaponSlot);
+
+	/** Weapon in the slot, or null */
+	UFUNCTION(BlueprintPure, Category = "Inventory|Weapons")
+	ABaseWeapon* GetWeaponInSlot(EWeaponSlot WeaponSlot) const;
+
+	/** First empty slot this weapon can go in (allowed slots come from its class). False if all are full. */
+	UFUNCTION(BlueprintPure, Category = "Inventory|Weapons")
+	bool FindFreeWeaponSlot(const ABaseWeapon* Weapon, EWeaponSlot& OutSlot) const;
+
+	/** True if this weapon is in any slot */
+	UFUNCTION(BlueprintPure, Category = "Inventory|Weapons")
+	bool IsWeaponEquipped(const ABaseWeapon* Weapon) const;
+
 	// Consumable Functions
 
 	UFUNCTION()
 	void OnPlayerOverlapConsumable(AItemDefinition* ConsumableItem);
+
+	// Ammo Functions
+
+	UFUNCTION()
+	void OnPlayerOverlapAmmo(AItemDefinition* AmmoItem);
 
 	// Bag Storage Functions
 
@@ -127,6 +144,18 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Inventory")
 	int32 GetAmountThatFits(const UCoreItemData* ItemData, int32 Amount) const;
 
+	/** Weight the equipped bag can carry (0 if no bag). Read from the bag's data, never stored. */
+	UFUNCTION(BlueprintPure, Category = "Inventory")
+	float GetMaxBagWeight() const;
+
+	/** Weight of everything in the bag (count x item weight, summed over ItemArray). Calculated, never stored. */
+	UFUNCTION(BlueprintPure, Category = "Inventory")
+	float GetCurrentBagWeight() const;
+
+	/** Total rounds of this ammo type in the bag (summed over all its slots) */
+	UFUNCTION(BlueprintPure, Category = "Inventory")
+	int32 GetAmmoCountInBag(EAmmoType AmmoType) const;
+
 	/** Adds the amount to the slot of this item, or creates a new slot */
 	UFUNCTION()
 	void AddToItemArray(UCoreItemData* ItemData, int32 Amount);
@@ -134,9 +163,6 @@ public:
 	
 
 	// Other Functions
-
-	UFUNCTION(BlueprintCallable)
-	void AttachItemToPlayer(AItemDefinition* Item);
 
 	UFUNCTION(BlueprintCallable)
 	void DetachItemFromPlayer(AItemDefinition* Item);
@@ -182,6 +208,12 @@ public:
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Inventory|Equipment")
 	ABaseWeapon* EquippedSecondary = nullptr;
 
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Inventory|Equipment")
+	ABaseWeapon* EquippedPistol = nullptr;
+
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Inventory|Equipment")
+	ABaseWeapon* EquippedMelee = nullptr;
+
 	UFUNCTION(BlueprintPure, Category = "Inventory|Equipment")
 	bool HasBag() const;
 
@@ -202,7 +234,6 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Inventory|Events")
 	FOnBagChanged OnBagChanged;
 
-	/** Not fired yet: weapon pickup does not exist yet */
 	UPROPERTY(BlueprintAssignable, Category = "Inventory|Events")
 	FOnWeaponChanged OnWeaponChanged;
 
@@ -211,6 +242,31 @@ public:
 
 	UPROPERTY(BlueprintAssignable, Category = "Inventory|Events")
 	FOnBagWeightChanged OnBagWeightChanged;
+
+	// Equipment Sockets (add these sockets to the character's skeleton)
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Inventory|Equipment")
+	FName BagSocket = TEXT("Spine");
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Inventory|Equipment")
+	FName VestSocket = TEXT("VestSocket");
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Inventory|Equipment")
+	FName HelmetSocket = TEXT("HelmetSocket");
+
+	// Weapon Sockets (add these sockets to the character's skeleton)
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Inventory|Weapons")
+	FName PrimaryWeaponSocket = TEXT("PrimaryWeaponSocket");
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Inventory|Weapons")
+	FName SecondaryWeaponSocket = TEXT("SecondaryWeaponSocket");
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Inventory|Weapons")
+	FName PistolSocket = TEXT("PistolSocket");
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Inventory|Weapons")
+	FName MeleeSocket = TEXT("MeleeSocket");
 
 	// Drop Settings
 
@@ -225,6 +281,15 @@ public:
 private:
 	/** Sends the current weight and capacity to OnBagWeightChanged */
 	void BroadcastBagWeight();
+
+	/** The equipped-weapon variable that belongs to the slot */
+	ABaseWeapon*& GetWeaponSlotRef(EWeaponSlot WeaponSlot);
+
+	/** Socket name for the slot */
+	FName GetWeaponSocket(EWeaponSlot WeaponSlot) const;
+
+	/** Attaches the item to a socket on the character's mesh and turns off its pickup collision */
+	void AttachItemToSocket(AItemDefinition* Item, FName SocketName);
 
 	/** Next SlotId to hand out; never reused */
 	int32 NextSlotId = 0;

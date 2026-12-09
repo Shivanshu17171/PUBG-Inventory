@@ -8,6 +8,7 @@
 
 class UArmorPanelWidget;
 class UBagItemPanelWidget;
+class UWeaponPanelWidget;
 
 /**
  * 
@@ -31,5 +32,8 @@ protected:
 
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UBagItemPanelWidget> BagItemPanel;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UWeaponPanelWidget> WeaponPanel;
 
 };

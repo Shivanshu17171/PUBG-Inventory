@@ -33,6 +33,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	FArmorUpdateData ArmorUpdateData;
 
-	void SetItemStaticMesh();
+	virtual UCoreItemData* GetItemData() const override;
+
+protected:
+	virtual bool ApplyItemData(UCoreItemData* NewData) override;
 	
 };

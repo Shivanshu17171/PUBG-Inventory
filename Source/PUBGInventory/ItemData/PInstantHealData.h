@@ -4,19 +4,11 @@
 
 #include "CoreMinimal.h"
 #include "ItemData/ConsumableData.h"
-#include "Enums/InstantHealType.h"
 #include "PInstantHealData.generated.h"
 
-/**
- * 
- */
+/** Heals TotalHeal at once (bandage, health kit, med kit) */
 UCLASS()
 class PUBGINVENTORY_API UPInstantHealData : public UConsumableData
 {
 	GENERATED_BODY()
-public:
-	UPROPERTY(EditAnywhere)
-	EInstantHealType HealType;
-	
-	
 };

@@ -8,6 +8,8 @@
 #include "ItemData/PProtectionItemData.h"
 #include "Items/Consumable.h"
 #include "ItemData/ConsumableData.h"
+#include "Items/Ammo.h"
+#include "ItemData/AmmoData.h"
 #include "Items/Weapon/BaseWeapon.h"
 #include "ActorComponents/InventoryComponent.h"
 #include "Components/BoxComponent.h"
@@ -68,6 +70,11 @@ void UInventoryComponent::OnItemOverlap(AActor* OtherActor)
 			break;
 
 		case EItemType::Weapon:
+			OnPlayerOverlapWeapon(OverlappedActor);
+			break;
+
+		case EItemType::Ammo:
+			OnPlayerOverlapAmmo(OverlappedActor);
 			break;
 
 		default:
@@ -98,6 +105,7 @@ EItemType UInventoryComponent::GetItemType(const AItemDefinition* Item) const
 	if (Cast<AProtection>(Item))  return EItemType::Armor;
 	if (Cast<AConsumable>(Item))  return EItemType::Consumable;
 	if (Cast<ABaseWeapon>(Item))  return EItemType::Weapon;
+	if (Cast<AAmmo>(Item))        return EItemType::Ammo;
 	return EItemType::None;
 }
 
@@ -128,20 +136,19 @@ void UInventoryComponent::OnPlayerPickupBag(ABag* BagItem)
 {
 	if (!IsValid(BagItem) || !IsValid(BagItem->BagData) || BagItem == EquippedBag) return;
 	EquippedBag = BagItem;
-	InventoryUpdateData.MaxBagSpace = BagItem->BagData->WeightThisBagCanCarry;
-	AttachItemToPlayer(BagItem);
+	AttachItemToSocket(BagItem, BagSocket);
 	OnItemPickedUp(BagItem);
 	OnBagChanged.Broadcast(EquippedBag);
 	BroadcastBagWeight();
 
 }
 
-void UInventoryComponent::AttachItemToPlayer(AItemDefinition* Item)
+void UInventoryComponent::AttachItemToSocket(AItemDefinition* Item, FName SocketName)
 {
 	if (IsValid(PUBGInventoryCharacter) && IsValid(Item) && IsValid(Item->Mesh))
 	{
 		if (IsValid(Item->CollisionBox)) Item->CollisionBox->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Item->AttachToComponent(PUBGInventoryCharacter->GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, Item->AttachSocketName);
+		Item->AttachToComponent(PUBGInventoryCharacter->GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, SocketName);
 	}
 }
 
@@ -181,7 +188,6 @@ void UInventoryComponent::DropBag(ABag* BagItem)
 {
 	if (!IsValid(BagItem) || BagItem != EquippedBag) return;
 	EquippedBag = nullptr;
-	InventoryUpdateData.MaxBagSpace = 0;
 	DetachItemFromPlayer(BagItem);
 	OnBagChanged.Broadcast(nullptr);
 	BroadcastBagWeight();
@@ -249,19 +255,8 @@ FString UInventoryComponent::GetItemDisplayName(const AItemDefinition* Item) con
 	if (!IsValid(Item)) return TEXT("None");
 
 	// Use the name from the item's data asset; fall back to the actor name if it is empty
-	FString ItemName;
-	if (const ABag* Bag = Cast<ABag>(Item))
-	{
-		if (IsValid(Bag->BagData)) ItemName = Bag->BagData->ItemName.ToString();
-	}
-	else if (const AProtection* Armor = Cast<AProtection>(Item))
-	{
-		if (IsValid(Armor->ArmorData)) ItemName = Armor->ArmorData->ItemName.ToString();
-	}
-	else if (const AConsumable* Consumable = Cast<AConsumable>(Item))
-	{
-		if (IsValid(Consumable->ConsumableData)) ItemName = Consumable->ConsumableData->ItemName.ToString();
-	}
+	const UCoreItemData* ItemData = Item->GetItemData();
+	const FString ItemName = IsValid(ItemData) ? ItemData->ItemName.ToString() : FString();
 	return ItemName.IsEmpty() ? Item->GetName() : ItemName;
 }
 
@@ -278,7 +273,7 @@ void UInventoryComponent::OnPickupVest(AProtection* ArmorItem)
 {
 	if (!IsValid(ArmorItem) || !IsValid(ArmorItem->ArmorData) || !IsValid(PUBGInventoryCharacter)) return;
 	EquippedVest = ArmorItem;
-	AttachItemToPlayer(ArmorItem);
+	AttachItemToSocket(ArmorItem, VestSocket);
 	OnItemPickedUp(ArmorItem);
 	OnVestChanged.Broadcast(EquippedVest);
 }
@@ -287,7 +282,7 @@ void UInventoryComponent::OnPickupHelmet(AProtection* ArmorItem)
 {
 	if (!IsValid(ArmorItem) || !IsValid(ArmorItem->ArmorData) || !IsValid(PUBGInventoryCharacter)) return;
 	EquippedHelmet = ArmorItem;
-	AttachItemToPlayer(ArmorItem);
+	AttachItemToSocket(ArmorItem, HelmetSocket);
 	OnItemPickedUp(ArmorItem);
 	OnHelmetChanged.Broadcast(EquippedHelmet);
 }
@@ -310,6 +305,111 @@ void UInventoryComponent::DropHelmet(AProtection* ArmorItem)
 	PrintInventoryMessage(FString::Printf(TEXT("Dropped: %s"), *GetItemDisplayName(ArmorItem)), FColor::Cyan);
 }
 
+void UInventoryComponent::OnPlayerOverlapWeapon(AItemDefinition* WeaponItem)
+{
+	ABaseWeapon* Weapon = Cast<ABaseWeapon>(WeaponItem);
+	if (!IsValid(Weapon) || IsWeaponEquipped(Weapon)) return;
+	if (!IsValid(Weapon->WeaponItemData))
+	{
+		PrintInventoryMessage(FString::Printf(TEXT("%s has no Weapon Data"), *Weapon->GetName()), FColor::Red);
+		return;
+	}
+
+	// No auto-swap on overlap: if every fitting slot is full, the weapon stays on the ground
+	EWeaponSlot FreeSlot;
+	if (!FindFreeWeaponSlot(Weapon, FreeSlot))
+	{
+		PrintInventoryMessage(FString::Printf(TEXT("Ignored %s: no free weapon slot"), *GetItemDisplayName(Weapon)), FColor::Yellow);
+		return;
+	}
+	EquipWeapon(Weapon, FreeSlot);
+}
+
+void UInventoryComponent::EquipWeapon(ABaseWeapon* Weapon, EWeaponSlot WeaponSlot)
+{
+	if (!IsValid(Weapon) || !IsValid(Weapon->WeaponItemData) || !IsValid(PUBGInventoryCharacter)) return;
+
+	ABaseWeapon*& SlotWeapon = GetWeaponSlotRef(WeaponSlot);
+	if (IsValid(SlotWeapon)) return; // slot is taken; drop it first
+
+	SlotWeapon = Weapon;
+	AttachItemToSocket(Weapon, GetWeaponSocket(WeaponSlot));
+	OnItemPickedUp(Weapon);
+	PrintInventoryMessage(FString::Printf(TEXT("%s -> %s slot"), *GetItemDisplayName(Weapon),
+		*StaticEnum<EWeaponSlot>()->GetNameStringByValue(static_cast<int64>(WeaponSlot))), FColor::Green);
+	OnWeaponChanged.Broadcast(WeaponSlot, Weapon);
+}
+
+void UInventoryComponent::DropWeapon(EWeaponSlot WeaponSlot)
+{
+	ABaseWeapon*& SlotWeapon = GetWeaponSlotRef(WeaponSlot);
+	ABaseWeapon* Weapon = SlotWeapon;
+	if (!IsValid(Weapon)) return;
+
+	SlotWeapon = nullptr;
+	DetachItemFromPlayer(Weapon);
+	OnWeaponChanged.Broadcast(WeaponSlot, nullptr);
+	PrintInventoryMessage(FString::Printf(TEXT("Dropped: %s"), *GetItemDisplayName(Weapon)), FColor::Cyan);
+}
+
+ABaseWeapon* UInventoryComponent::GetWeaponInSlot(EWeaponSlot WeaponSlot) const
+{
+	switch (WeaponSlot)
+	{
+	case EWeaponSlot::Primary:   return EquippedPrimary;
+	case EWeaponSlot::Secondary: return EquippedSecondary;
+	case EWeaponSlot::Pistol:    return EquippedPistol;
+	case EWeaponSlot::Melee:     return EquippedMelee;
+	default:                     return nullptr;
+	}
+}
+
+ABaseWeapon*& UInventoryComponent::GetWeaponSlotRef(EWeaponSlot WeaponSlot)
+{
+	switch (WeaponSlot)
+	{
+	case EWeaponSlot::Secondary: return EquippedSecondary;
+	case EWeaponSlot::Pistol:    return EquippedPistol;
+	case EWeaponSlot::Melee:     return EquippedMelee;
+	case EWeaponSlot::Primary:
+	default:                     return EquippedPrimary;
+	}
+}
+
+FName UInventoryComponent::GetWeaponSocket(EWeaponSlot WeaponSlot) const
+{
+	switch (WeaponSlot)
+	{
+	case EWeaponSlot::Primary:   return PrimaryWeaponSocket;
+	case EWeaponSlot::Secondary: return SecondaryWeaponSocket;
+	case EWeaponSlot::Pistol:    return PistolSocket;
+	case EWeaponSlot::Melee:     return MeleeSocket;
+	default:                     return NAME_None;
+	}
+}
+
+bool UInventoryComponent::FindFreeWeaponSlot(const ABaseWeapon* Weapon, EWeaponSlot& OutSlot) const
+{
+	if (!IsValid(Weapon)) return false;
+
+	// The weapon's class decides which slots it can use (e.g. pistol -> Pistol slot only)
+	for (const EWeaponSlot WeaponSlot : Weapon->GetAllowedSlots())
+	{
+		if (!IsValid(GetWeaponInSlot(WeaponSlot)))
+		{
+			OutSlot = WeaponSlot;
+			return true;
+		}
+	}
+	return false;
+}
+
+bool UInventoryComponent::IsWeaponEquipped(const ABaseWeapon* Weapon) const
+{
+	return IsValid(Weapon) && (Weapon == EquippedPrimary || Weapon == EquippedSecondary
+		|| Weapon == EquippedPistol || Weapon == EquippedMelee);
+}
+
 void UInventoryComponent::OnPlayerOverlapConsumable(AItemDefinition* ConsumableItem)
 {
 	AConsumable* Consumable = Cast<AConsumable>(ConsumableItem);
@@ -322,6 +422,20 @@ void UInventoryComponent::OnPlayerOverlapConsumable(AItemDefinition* ConsumableI
 
 	// All consumables are stored the same way; each item type gets its own slot
 	StoreItemInBag(Consumable, Consumable->ConsumableData);
+}
+
+void UInventoryComponent::OnPlayerOverlapAmmo(AItemDefinition* AmmoItem)
+{
+	AAmmo* Ammo = Cast<AAmmo>(AmmoItem);
+	if (!IsValid(Ammo)) return;
+	if (!IsValid(Ammo->AmmoData))
+	{
+		PrintInventoryMessage(FString::Printf(TEXT("%s has no Ammo Data"), *Ammo->GetName()), FColor::Red);
+		return;
+	}
+
+	// Ammo is stored like consumables: needs a bag, takes what fits, leaves the rest
+	StoreItemInBag(Ammo, Ammo->AmmoData);
 }
 
 void UInventoryComponent::StoreItemInBag(AItemDefinition* WorldItem, UCoreItemData* ItemData)
@@ -346,26 +460,28 @@ void UInventoryComponent::StoreItemInBag(AItemDefinition* WorldItem, UCoreItemDa
 	if (AmountToStore <= 0)
 	{
 		PrintInventoryMessage(FString::Printf(TEXT("Bag full: no space for %s (needs %.2f, free %.2f)"), *ItemName,
-			ItemData->ItemWeight, InventoryUpdateData.MaxBagSpace - InventoryUpdateData.TotalWeightCarried), FColor::Red);
+			ItemData->ItemWeight, GetMaxBagWeight() - GetCurrentBagWeight()), FColor::Red);
 		return;
 	}
 
 	AddToItemArray(ItemData, AmountToStore);
-	InventoryUpdateData.TotalWeightCarried += ItemData->ItemWeight * AmountToStore;
 	BroadcastBagWeight();
+
+	const float CurrentWeight = GetCurrentBagWeight();
+	const float MaxWeight = GetMaxBagWeight();
 
 	// Leave what did not fit on the ground, otherwise remove the world actor
 	const int32 AmountLeft = AmountOnGround - AmountToStore;
 	if (AmountLeft > 0)
 	{
 		PrintInventoryMessage(FString::Printf(TEXT("Picked up %d of %d %s, %d left on the ground (bag %.2f / %.2f)"),
-			AmountToStore, AmountOnGround, *ItemName, AmountLeft, InventoryUpdateData.TotalWeightCarried, InventoryUpdateData.MaxBagSpace), FColor::Orange);
+			AmountToStore, AmountOnGround, *ItemName, AmountLeft, CurrentWeight, MaxWeight), FColor::Orange);
 		WorldItem->CurrentItemCount = AmountLeft;
 	}
 	else
 	{
 		PrintInventoryMessage(FString::Printf(TEXT("Stored %s x%d (bag %.2f / %.2f)"),
-			*ItemName, AmountToStore, InventoryUpdateData.TotalWeightCarried, InventoryUpdateData.MaxBagSpace), FColor::Green);
+			*ItemName, AmountToStore, CurrentWeight, MaxWeight), FColor::Green);
 		WorldItem->Destroy();
 	}
 }
@@ -377,12 +493,40 @@ int32 UInventoryComponent::GetAmountThatFits(const UCoreItemData* ItemData, int3
 	// Weightless items always fit
 	if (ItemData->ItemWeight <= 0.f) return Amount;
 
-	const float FreeSpace = InventoryUpdateData.MaxBagSpace - InventoryUpdateData.TotalWeightCarried;
+	const float FreeSpace = GetMaxBagWeight() - GetCurrentBagWeight();
 	if (FreeSpace <= 0.f) return 0;
 
 	// Small tolerance so decimal weights like 0.1 x 10 still fit exactly
 	const int32 AmountThatFits = FMath::FloorToInt32((FreeSpace + KINDA_SMALL_NUMBER) / ItemData->ItemWeight);
 	return FMath::Clamp(AmountThatFits, 0, Amount);
+}
+
+float UInventoryComponent::GetMaxBagWeight() const
+{
+	return (IsValid(EquippedBag) && IsValid(EquippedBag->BagData)) ? EquippedBag->BagData->WeightThisBagCanCarry : 0.f;
+}
+
+float UInventoryComponent::GetCurrentBagWeight() const
+{
+	float TotalWeight = 0.f;
+	for (const FInventoryItem& Slot : ItemArray)
+	{
+		if (IsValid(Slot.ItemData)) TotalWeight += Slot.ItemData->ItemWeight * Slot.Count;
+	}
+	return TotalWeight;
+}
+
+int32 UInventoryComponent::GetAmmoCountInBag(EAmmoType AmmoType) const
+{
+	if (AmmoType == EAmmoType::None) return 0;
+
+	int32 Total = 0;
+	for (const FInventoryItem& Slot : ItemArray)
+	{
+		const UAmmoData* AmmoData = Cast<UAmmoData>(Slot.ItemData);
+		if (AmmoData && AmmoData->AmmoType == AmmoType) Total += Slot.Count;
+	}
+	return Total;
 }
 
 void UInventoryComponent::AddToItemArray(UCoreItemData* ItemData, int32 Amount)
@@ -425,5 +569,5 @@ void UInventoryComponent::AddToItemArray(UCoreItemData* ItemData, int32 Amount)
 
 void UInventoryComponent::BroadcastBagWeight()
 {
-	OnBagWeightChanged.Broadcast(InventoryUpdateData.TotalWeightCarried, InventoryUpdateData.MaxBagSpace);
+	OnBagWeightChanged.Broadcast(GetCurrentBagWeight(), GetMaxBagWeight());
 }

@@ -4,6 +4,7 @@
 #include "ItemDefinition/ItemDefinition.h"
 #include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "ItemData/CoreItemData.h"
 
 // Sets default values
 AItemDefinition::AItemDefinition()
@@ -24,6 +25,34 @@ AItemDefinition::AItemDefinition()
 void AItemDefinition::BeginPlay()
 {
 	Super::BeginPlay();
+	UpdateMeshFromData();
+}
+
+UCoreItemData* AItemDefinition::GetItemData() const
+{
+	return nullptr;
+}
+
+bool AItemDefinition::SetItemData(UCoreItemData* NewData)
+{
+	if (!ApplyItemData(NewData)) return false;
+	UpdateMeshFromData();
+	return true;
+}
+
+bool AItemDefinition::ApplyItemData(UCoreItemData* NewData)
+{
+	// The base item has no data variable
+	return false;
+}
+
+void AItemDefinition::UpdateMeshFromData()
+{
+	const UCoreItemData* ItemData = GetItemData();
+	if (IsValid(Mesh) && IsValid(ItemData) && ItemData->ItemMesh)
+	{
+		Mesh->SetStaticMesh(ItemData->ItemMesh);
+	}
 }
 
 

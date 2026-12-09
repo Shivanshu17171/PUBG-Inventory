@@ -5,28 +5,32 @@
 #include "CoreMinimal.h"
 #include "ItemDefinition/ItemDefinition.h"
 #include "ItemData/WeaponData.h"
+#include "Enums/WeaponSlot.h"
 #include "BaseWeapon.generated.h"
 
 /**
- * 
+ * Base of every weapon. Handles storage only: data, mesh and which slots it can go in.
+ * Each weapon type overrides Fire().
  */
-USTRUCT(BlueprintType)
-
-struct FWeaponReadWriteData
-{
-	GENERATED_BODY()
-
-	UPROPERTY(EditAnywhere)
-	float CurrentBulletsInMag;
-
-};
-UCLASS()
+UCLASS(Abstract)
 class PUBGINVENTORY_API ABaseWeapon : public AItemDefinition
 {
 	GENERATED_BODY()
 
-	UPROPERTY(EditAnywhere)
+public:
+	/** Assign the matching data type: Gun Data, Shotgun Data or Melee Data */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	class UWeaponData* WeaponItemData;
 
-	
+	/** Slots this weapon can go in, in the order they are filled */
+	virtual TArray<EWeaponSlot> GetAllowedSlots() const;
+
+	/** Fires or swings once. Each weapon type overrides this (logic comes later). */
+	UFUNCTION(BlueprintCallable, Category = "Weapon")
+	virtual void Fire();
+
+	virtual UCoreItemData* GetItemData() const override;
+
+protected:
+	virtual bool ApplyItemData(UCoreItemData* NewData) override;
 };

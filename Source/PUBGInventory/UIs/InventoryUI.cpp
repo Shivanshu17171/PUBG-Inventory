@@ -6,6 +6,7 @@
 #include "GameFramework/Pawn.h"
 #include "UIs/ArmorPanelWidget.h"
 #include "UIs/BagItemPanelWidget.h"
+#include "UIs/WeaponPanelWidget.h"
 
 void UInventoryUI::NativeConstruct()
 {
@@ -21,6 +22,7 @@ void UInventoryUI::NativeConstruct()
 	// Hand the inventory to each panel; they bind their own events and fill themselves
 	if (ArmorPanel) ArmorPanel->InitPanel(InventoryComponent);
 	if (BagItemPanel) BagItemPanel->InitPanel(InventoryComponent);
+	if (WeaponPanel) WeaponPanel->InitPanel(InventoryComponent);
 
 	Super::NativeConstruct();
 }

@@ -4,23 +4,21 @@
 
 #include "CoreMinimal.h"
 #include "ItemDefinition/ItemDefinition.h"
-
 #include "Consumable.generated.h"
 
-/**
- * 
- */
+/** Consumable pile in the world. The pile size is CurrentItemCount. */
 UCLASS()
 class PUBGINVENTORY_API AConsumable : public AItemDefinition
 {
 	GENERATED_BODY()
 
 public:
+	/** Assign a PInstantHealData or PSlowHealData asset */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	class UConsumableData* ConsumableData;
 
-	virtual void BeginPlay() override;
+	virtual UCoreItemData* GetItemData() const override;
 
-	/** Uses the mesh from ConsumableData (same as bags and armor) */
-	void SetItemMesh();
+protected:
+	virtual bool ApplyItemData(UCoreItemData* NewData) override;
 };

@@ -1,25 +1,30 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
 
-#include "ItemData/PProtectionItemData.h"
 #include "Items/Protection.h"
+#include "ItemData/PProtectionItemData.h"
 
 
 void AProtection::BeginPlay()
 {
 	Super::BeginPlay();
-	SetItemStaticMesh();
+
+	// A new armor piece starts at full durability
 	if (ArmorData && ArmorUpdateData.CurrentShieldMultiplier <= 0)
 	{
 		ArmorUpdateData.CurrentShieldMultiplier = ArmorData->TotalShieldMultiplier;
 	}
 }
 
-
-void AProtection::SetItemStaticMesh()
+UCoreItemData* AProtection::GetItemData() const
 {
-	if (Mesh && ArmorData)
-	{
-		Mesh->SetStaticMesh(ArmorData->ItemMesh);
-	}
+	return ArmorData;
+}
+
+bool AProtection::ApplyItemData(UCoreItemData* NewData)
+{
+	UPProtectionItemData* TypedData = Cast<UPProtectionItemData>(NewData);
+	if (NewData && !TypedData) return false;
+	ArmorData = TypedData;
+	return true;
 }

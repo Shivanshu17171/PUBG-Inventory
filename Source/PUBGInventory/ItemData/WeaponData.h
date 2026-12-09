@@ -6,30 +6,16 @@
 #include "ItemData/CoreItemData.h"
 #include "WeaponData.generated.h"
 
-/**
- * 
- */
+/** Data shared by every weapon (guns and melee) */
 UCLASS()
 class PUBGINVENTORY_API UWeaponData : public UCoreItemData
 {
 	GENERATED_BODY()
 
-	UPROPERTY(EditAnywhere)
-	float WeaponFireRate;
-
-	UPROPERTY(EditAnywhere)
+public:
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon")
 	float WeaponDamage;
 
-	UPROPERTY(EditAnywhere)
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon")
 	float WeaponRange;
-
-	UPROPERTY(EditAnywhere)
-	float WeaponRecoil;
-
-	UPROPERTY(EditAnywhere)
-	float WeaponReloadTime;
-
-	UPROPERTY(EditAnywhere)
-	float WeaponMagazineSize;
-		
 };

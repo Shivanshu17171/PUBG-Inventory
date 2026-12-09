@@ -4,18 +4,15 @@
 #include "Items/Bag.h"
 #include "ItemData/PBagData.h"
 
-void ABag::BeginPlay()
+UCoreItemData* ABag::GetItemData() const
 {
-	Super::BeginPlay();
-	SetItemMesh();
-
+	return BagData;
 }
 
-void ABag::SetItemMesh()
+bool ABag::ApplyItemData(UCoreItemData* NewData)
 {
-	if (Mesh && BagData)
-	{
-		Mesh->SetStaticMesh(BagData->ItemMesh);
-	}
+	UPBagData* TypedData = Cast<UPBagData>(NewData);
+	if (NewData && !TypedData) return false;
+	BagData = TypedData;
+	return true;
 }
-
