@@ -1,0 +1,13 @@
+Inventory sounds
+
+Source: "Interface Sounds (1.0)" by Kenney (www.kenney.nl), via github.com/Calinou/kenney-interface-sounds
+License: Creative Commons Zero (CC0) - http://creativecommons.org/publicdomain/zero/1.0/
+Free for personal and commercial use. Credit is optional.
+
+SFX_Pickup.wav     = open_002.wav
+SFX_Drop.wav       = drop_002.wav
+SFX_UseFinish.wav  = confirmation_001.wav
+SFX_UseCancel.wav  = close_002.wav
+SFX_Error.wav      = error_006.wav
+SFX_UseLoop.wav    = scratch_001/002/004/005.wav repeated with gaps into an 8.5 s rustle
+                     (plays while an item is used and stops when the use ends)

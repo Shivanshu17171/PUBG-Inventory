@@ -4,13 +4,12 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
-#include "Interfaces/InventoryItemInterface.h"
 #include "ItemDefinition.generated.h"
 
 class UCoreItemData;
 
 UCLASS(Blueprintable)
-class PUBGINVENTORY_API AItemDefinition : public AActor, public IInventoryItemInterface
+class PUBGINVENTORY_API AItemDefinition : public AActor
 {
 	GENERATED_BODY()
 	
@@ -26,12 +25,6 @@ public:
 
 	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "ItemDetails")
 	int32 CurrentItemCount;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	bool bIsAttachable;	
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	int32 ItemID;
 
 	virtual void BeginPlay() override;
 

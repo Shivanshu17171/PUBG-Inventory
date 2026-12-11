@@ -35,6 +35,10 @@ void UNearbyItemsPanelWidget::RefreshList()
 {
 	const TArray<AItemDefinition*> Items = InventoryComponent ? InventoryComponent->GetNearbyItems() : TArray<AItemDefinition*>();
 
+	// F picks up only the aimed item: that row gets the outline and the F hint
+	const AItemDefinition* Aimed = InventoryComponent ? InventoryComponent->GetTargetedItem() : nullptr;
+	const AItemDefinition* FKeyTarget = Aimed;
+
 	if (Items.Num() > 0 && !RowWidgetClass)
 	{
 		UE_LOG(LogPUBGInventory, Error, TEXT("Row Widget Class is not set on %s"), *GetName());
@@ -56,8 +60,7 @@ void UNearbyItemsPanelWidget::RefreshList()
 
 		if (Items.IsValidIndex(Index))
 		{
-			// The first item is the closest one: the F key picks it up
-			Row->SetItem(Items[Index], InventoryComponent, Index == 0);
+			Row->SetItem(Items[Index], InventoryComponent, Items[Index] == FKeyTarget, Items[Index] == Aimed);
 			Row->SetVisibility(ESlateVisibility::Visible);
 		}
 		else

@@ -44,6 +44,12 @@ void UBagItemActionMenu::OpenForSlot(UInventoryComponent* InInventoryComponent, 
 	SetVisibility(ESlateVisibility::Visible);
 }
 
+void UBagItemActionMenu::OpenDropAmountForSlot(UInventoryComponent* InInventoryComponent, const FInventoryItem& BagSlot)
+{
+	OpenForSlot(InInventoryComponent, BagSlot);
+	if (SlotId != INDEX_NONE) HandleDropClicked();
+}
+
 void UBagItemActionMenu::RefreshSlot(const FInventoryItem& BagSlot)
 {
 	if (!IsOpenForSlot(BagSlot.SlotId)) return;

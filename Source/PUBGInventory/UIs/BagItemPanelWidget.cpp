@@ -13,6 +13,7 @@
 #include "Blueprint/SlateBlueprintLibrary.h"
 #include "Engine/Engine.h"
 #include "PUBGInventory.h"
+#include "Blueprint/DragDropOperation.h"
 
 void UBagItemPanelWidget::InitPanel(UInventoryComponent* InInventoryComponent)
 {
@@ -167,22 +168,7 @@ void UBagItemPanelWidget::HandleRowRightClicked(int32 SlotId)
 	FInventoryItem BagSlot;
 	if (!InventoryComponent || !InventoryComponent->GetBagSlot(SlotId, BagSlot)) return;
 
-	if (!ActionMenu)
-	{
-		if (!ActionMenuClass)
-		{
-			// Also on screen: this is a Blueprint setup mistake that is easy to miss in the Output Log
-			UE_LOG(LogPUBGInventory, Error, TEXT("Action Menu Class is not set on %s"), *GetName());
-			if (GEngine) GEngine->AddOnScreenDebugMessage(-1, 5.f, FColor::Red,
-				FString::Printf(TEXT("Action Menu Class is not set on %s (set it in WBP_BagItemPanel Class Defaults)"), *GetName()));
-			return;
-		}
-		ActionMenu = CreateWidget<UBagItemActionMenu>(GetOwningPlayer(), ActionMenuClass);
-		if (!ActionMenu) return;
-
-		// Added once, above the inventory; afterwards it is only shown and hidden
-		ActionMenu->AddToViewport(100);
-	}
+	if (!EnsureActionMenu()) return;
 
 	ActionMenu->OpenForSlot(InventoryComponent, BagSlot);
 
@@ -204,4 +190,47 @@ void UBagItemPanelWidget::HandleRowRightClicked(int32 SlotId)
 void UBagItemPanelWidget::CloseActionMenu()
 {
 	if (ActionMenu) ActionMenu->CloseMenu();
+}
+
+bool UBagItemPanelWidget::EnsureActionMenu()
+{
+	if (ActionMenu) return true;
+
+	if (!ActionMenuClass)
+	{
+		// Also on screen: this is a Blueprint setup mistake that is easy to miss in the Output Log
+		UE_LOG(LogPUBGInventory, Error, TEXT("Action Menu Class is not set on %s"), *GetName());
+		if (GEngine) GEngine->AddOnScreenDebugMessage(-1, 5.f, FColor::Red,
+			FString::Printf(TEXT("Action Menu Class is not set on %s (set it in WBP_BagItemPanel Class Defaults)"), *GetName()));
+		return false;
+	}
+	ActionMenu = CreateWidget<UBagItemActionMenu>(GetOwningPlayer(), ActionMenuClass);
+	if (!ActionMenu) return false;
+
+	// Added once, above the inventory; afterwards it is only shown and hidden
+	ActionMenu->AddToViewport(100);
+	return true;
+}
+
+bool UBagItemPanelWidget::NativeOnDrop(const FGeometry& InGeometry, const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation)
+{
+	if (InOperation && InOperation->Tag == UBagItemSlotWidget::DragTag.ToString())
+	{
+		if (UBagItemSlotWidget* Row = Cast<UBagItemSlotWidget>(InOperation->Payload)) Row->EndDrag();
+		return true;
+	}
+	return Super::NativeOnDrop(InGeometry, InDragDropEvent, InOperation);
+}
+
+void UBagItemPanelWidget::HandleRowDroppedOutside(UBagItemSlotWidget* Row)
+{
+	if (!Row) return;
+	Row->EndDrag();
+
+	FInventoryItem BagSlot;
+	if (!InventoryComponent || !InventoryComponent->GetBagSlot(Row->GetSlotId(), BagSlot)) return;
+
+	// Dragging drops the whole slot (a stack too); to drop part of a stack use right-click > Drop and the slider
+	CloseActionMenu();
+	InventoryComponent->DropItemFromBag(BagSlot.SlotId, BagSlot.Count);
 }

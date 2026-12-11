@@ -26,20 +26,7 @@ public class PUBGInventory : ModuleRules
 		PrivateDependencyModuleNames.AddRange(new string[] { });
 
 		PublicIncludePaths.AddRange(new string[] {
-			"PUBGInventory",
-			"PUBGInventory/Variant_Platforming",
-			"PUBGInventory/Variant_Platforming/Animation",
-			"PUBGInventory/Variant_Combat",
-			"PUBGInventory/Variant_Combat/AI",
-			"PUBGInventory/Variant_Combat/Animation",
-			"PUBGInventory/Variant_Combat/Gameplay",
-			"PUBGInventory/Variant_Combat/Interfaces",
-			"PUBGInventory/Variant_Combat/UI",
-			"PUBGInventory/Variant_SideScrolling",
-			"PUBGInventory/Variant_SideScrolling/AI",
-			"PUBGInventory/Variant_SideScrolling/Gameplay",
-			"PUBGInventory/Variant_SideScrolling/Interfaces",
-			"PUBGInventory/Variant_SideScrolling/UI"
+			"PUBGInventory"
 		});
 
 		// Uncomment if you are using Slate UI

@@ -34,7 +34,7 @@ void UWeaponSlotWidget::SetWeapon(const ABaseWeapon* Weapon, int32 AmmoInBag)
 		? FText::FromString(TEXT("-"))
 		: StaticEnum<EAmmoType>()->GetDisplayNameTextByValue(static_cast<int64>(GunData->AmmoType)));
 
-	const int32 BulletsInMag = FMath::RoundToInt32(Gun->WeaponReadWriteData.CurrentBulletsInMag);
+	const int32 BulletsInMag = Gun->WeaponReadWriteData.CurrentBulletsInMag;
 	AmmoCountText->SetText(FText::Format(FText::FromString(TEXT("{0} / {1}")),
 		FText::AsNumber(BulletsInMag), FText::AsNumber(AmmoInBag)));
 

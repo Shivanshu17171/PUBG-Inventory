@@ -34,6 +34,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Inventory UI")
 	void InitPanel(UInventoryComponent* InInventoryComponent);
 
+	/**
+	 * A bag row was dragged out of the bag and dropped on the inventory screen: the whole slot drops
+	 * (every item of a stack). Right-click > Drop still offers the slider to drop part of a stack.
+	 */
+	void HandleRowDroppedOutside(UBagItemSlotWidget* Row);
+
 	/** Hides the right-click menu (e.g. when the inventory closes) */
 	UFUNCTION(BlueprintCallable, Category = "Inventory UI")
 	void CloseActionMenu();
@@ -42,6 +48,9 @@ protected:
 	virtual FText GetDefaultTitle() const override { return INVTEXT("Backpack"); }
 	virtual void NativePreConstruct() override;
 	virtual void NativeDestruct() override;
+
+	/** A bag row dropped back on the bag panel: nothing happens */
+	virtual bool NativeOnDrop(const FGeometry& InGeometry, const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation) override;
 
 	/** Row widget created for each bag slot */
 	UPROPERTY(EditAnywhere, Category = "Inventory UI")
@@ -91,6 +100,9 @@ private:
 
 	/** Opens the item menu for the row at the mouse position */
 	void HandleRowRightClicked(int32 SlotId);
+
+	/** Creates the action menu the first time. False if Action Menu Class is not set. */
+	bool EnsureActionMenu();
 
 	/** Created on the first right-click, then only shown and hidden */
 	UPROPERTY(Transient)

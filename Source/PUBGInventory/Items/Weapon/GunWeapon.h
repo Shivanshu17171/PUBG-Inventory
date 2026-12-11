@@ -14,7 +14,7 @@ struct FWeaponReadWriteData
 	GENERATED_BODY()
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	float CurrentBulletsInMag = 0.f;
+	int32 CurrentBulletsInMag = 0;
 };
 
 /** Shared gun logic: magazine, ammo, reload, fire rate (added with the fire step) */

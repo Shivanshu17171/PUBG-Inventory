@@ -6,14 +6,23 @@
 #include "ItemData/ConsumableData.h"
 #include "PSlowHealData.generated.h"
 
-/** Heals TotalHeal step by step over HealDuration seconds (energy drink, painkiller) */
+/**
+ * Adds boost at the end of the use time (energy drink, painkiller). Boost then heals a little at a time
+ * while it drains (see UHealthComponent). Energy Drink: BoostAmount 40, UseTime 4. Painkiller: 60, UseTime 6.
+ */
 UCLASS()
 class PUBGINVENTORY_API UPSlowHealData : public UConsumableData
 {
 	GENERATED_BODY()
 
 public:
-	/** Seconds to give the full TotalHeal (the rate per second is TotalHeal / HealDuration) */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Heal", meta = (ClampMin = "0.1"))
-	float HealDuration;
+	/** Boost added when the use finishes (the boost bar is 0 to 100) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boost", meta = (ClampMin = "0"))
+	float BoostAmount = 40.f;
+
+	virtual void GetDetailLines(TArray<FText>& OutLines) const override;
+
+protected:
+	virtual bool ApplyEffect(UHealthComponent* Health) const override;
+	virtual bool CanApplyEffect(const UHealthComponent* Health, FString& OutReason) const override;
 };

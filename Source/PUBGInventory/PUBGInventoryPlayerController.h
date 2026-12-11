@@ -53,7 +53,7 @@ protected:
 	UPROPERTY()
 	TObjectPtr<UPlayerHUDWidget> HUDWidget;
 
-	/** F key: picks up the closest nearby item */
+	/** F key: picks up the item under the crosshair (nothing aimed at: nothing happens) */
 	void PickupClosestItem();
 
 	/** Gives the HUD the controlled pawn's inventory */
@@ -69,6 +69,8 @@ protected:
 	UPROPERTY()
 	TObjectPtr<UInventoryUI> InventoryUI;
 
+	FTimerHandle TestUseBarTimer;
+
 	void ToggleInventory();
 	void OpenInventory();
 	void CloseInventory();
@@ -82,4 +84,22 @@ protected:
 public:
 	UFUNCTION(BlueprintPure, Category = "Inventory UI")
 	bool IsInventoryOpen() const;
+
+	// Test console commands (press ~ in play): until there is real damage and item use
+
+	/** Takes health away, e.g. "PUBGDamage 30" */
+	UFUNCTION(Exec)
+	void PUBGDamage(float Amount = 20.f);
+
+	/** Heals, optionally up to a cap, e.g. "PUBGHeal 50 75" */
+	UFUNCTION(Exec)
+	void PUBGHeal(float Amount = 20.f, float Cap = 0.f);
+
+	/** Adds boost, e.g. "PUBGBoost 40" */
+	UFUNCTION(Exec)
+	void PUBGBoost(float Amount = 40.f);
+
+	/** Shows the item use bar for a few seconds, e.g. "PUBGTestUseBar 6" */
+	UFUNCTION(Exec)
+	void PUBGTestUseBar(float Seconds = 4.f);
 };

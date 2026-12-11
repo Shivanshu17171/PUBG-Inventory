@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DeveloperSettings.h"
+#include "Sound/SoundBase.h"
 #include "InventoryUISettings.generated.h"
 
 /**
@@ -55,6 +56,14 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Colors")
 	FLinearColor TextColor = FLinearColor(FColor(232, 232, 232));
 
+	/** Health bar fill (turns Danger Color at low health) */
+	UPROPERTY(Config, EditAnywhere, Category = "Colors")
+	FLinearColor HealthColor = FLinearColor(FColor(236, 236, 236));
+
+	/** Health bar turns red at or below this fraction of max health */
+	UPROPERTY(Config, EditAnywhere, Category = "Colors", meta = (ClampMin = "0", ClampMax = "1"))
+	float LowHealthFraction = 0.25f;
+
 	/** Secondary text: slot labels, ammo type */
 	UPROPERTY(Config, EditAnywhere, Category = "Colors")
 	FLinearColor SubTextColor = FLinearColor(FColor(150, 156, 164));
@@ -75,6 +84,35 @@ public:
 
 	UPROPERTY(Config, EditAnywhere, Category = "Fonts", meta = (ClampMin = "6"))
 	int32 SmallFontSize = 11;
+
+	// Sounds (all optional: leave empty for silence). Played in 2D, only for the player.
+
+	/** Any item picked up (bag, armor, weapon, heals, ammo) */
+	UPROPERTY(Config, EditAnywhere, Category = "Sounds")
+	TSoftObjectPtr<USoundBase> PickupSound;
+
+	/** Items dropped from the bag, or the bag dropped */
+	UPROPERTY(Config, EditAnywhere, Category = "Sounds")
+	TSoftObjectPtr<USoundBase> DropSound;
+
+	/** Plays while an item is being used (stops when the use ends). A heal item's own Use Sound replaces it. */
+	UPROPERTY(Config, EditAnywhere, Category = "Sounds")
+	TSoftObjectPtr<USoundBase> UseStartSound;
+
+	/** The use finished and the item worked */
+	UPROPERTY(Config, EditAnywhere, Category = "Sounds")
+	TSoftObjectPtr<USoundBase> UseFinishSound;
+
+	/** The use was cancelled (jump, another item, item dropped) */
+	UPROPERTY(Config, EditAnywhere, Category = "Sounds")
+	TSoftObjectPtr<USoundBase> UseCancelSound;
+
+	/** Something was refused: bag full, no bag, can't use the item now */
+	UPROPERTY(Config, EditAnywhere, Category = "Sounds")
+	TSoftObjectPtr<USoundBase> ErrorSound;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Sounds", meta = (ClampMin = "0", ClampMax = "4"))
+	float SoundVolume = 1.f;
 
 	static const UInventoryUISettings* Get() { return GetDefault<UInventoryUISettings>(); }
 };

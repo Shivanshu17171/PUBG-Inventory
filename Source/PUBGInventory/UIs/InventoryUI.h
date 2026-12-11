@@ -38,6 +38,9 @@ protected:
 	/** A click anywhere on the inventory screen that nothing else handled closes the open menus */
 	virtual FReply NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
 
+	/** A bag row dragged out of the bag and let go anywhere else on the screen drops it (stacks ask how many) */
+	virtual bool NativeOnDrop(const FGeometry& InGeometry, const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation) override;
+
 	/** Panels in the layout (names must match in the Widget Blueprint) */
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UArmorPanelWidget> ArmorPanel;

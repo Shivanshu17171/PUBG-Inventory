@@ -23,6 +23,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	int32 Level = 1;
 
+	virtual void GetDetailLines(TArray<FText>& OutLines) const override;
+
 
 
 

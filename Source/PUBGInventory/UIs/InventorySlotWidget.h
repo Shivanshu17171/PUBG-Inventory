@@ -8,6 +8,7 @@
 
 class UImage;
 class UBorder;
+class UTextBlock;
 class UCoreItemData;
 
 /**
@@ -15,6 +16,8 @@ class UCoreItemData;
  * Blueprint layout must contain an Image named "ItemImage".
  * Background: a Border named "SlotBackground", or else the first Border in the layout, is styled from the theme
  * (Project Settings > PUBG Inventory UI): lighter with an item, darker when empty.
+ * Hovering a slot that holds an item shows its details (name, description, effect, weight). The details box is
+ * built in C++, so no layout change is needed.
  */
 UCLASS(Abstract)
 class PUBGINVENTORY_API UInventorySlotWidget : public UUserWidget
@@ -42,6 +45,9 @@ protected:
 	/** Restyles the background for the current state (item / empty / hovered) */
 	void RefreshSlotBackground();
 
+	/** Fills the hover details for this item (Count > 1 also shows the stack's total weight). Null hides them. */
+	void SetDetails(const UCoreItemData* ItemData, int32 Count = 1);
+
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UImage> ItemImage;
 
@@ -49,6 +55,21 @@ protected:
 	TObjectPtr<UBorder> SlotBackground;
 
 private:
+	/** Builds the details box the first time it is needed */
+	void BuildDetailsTooltip();
+
+	UPROPERTY(Transient)
+	TObjectPtr<UBorder> DetailsTooltip;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> DetailsName;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> DetailsDescription;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> DetailsStats;
+
 	bool bHasItem = false;
 	bool bHovered = false;
 };

@@ -7,7 +7,8 @@ Single-player only (decided): nothing is replicated, and no networking is planne
 1. Build the inventory storing system first: Bag → Armor → Consumables.
 2. Only after that, add behaviour to each item class (healing, damage, using items).
    No behaviour is added to item classes before the storing system is done.
-3. Weapon storage is in progress (no shooting yet). Save/load, key bindings, GameplayTags, ItemID cleanup: later.
+3. Weapon storage is in progress (no shooting yet). Save/load, key bindings, GameplayTags: later.
+   Out of scope: real damage and weapon use (firing, switching, reloading).
 4. Every change is proposed and approved before it is made.
 
 ## Status
@@ -38,8 +39,8 @@ Single-player only (decided): nothing is replicated, and no networking is planne
   item's `AutoPickupLimit` (on the consumable data asset, default 5), taking only enough to reach it.
   Anything else (upgrades, second gun, more heals, more ammo) is picked from the list or with F.
 - `PickupItem(Item)` runs all the normal rules (free slot, better armor/bag, bag weight, partial piles). It is used by
-  auto-pickup, the F key (`PickupClosestItem`, the top item of the list) and a click on a row in the list.
-- On PC: the list is on the HUD (F takes the top item, which shows the key hint) and in the Tab inventory screen,
+  auto-pickup, the F key (`PickupAimedItem`, the item under the crosshair) and a click on a row in the list.
+- On PC: the list is on the HUD (the aimed item's row shows the F hint) and in the Tab inventory screen,
   where any item can be clicked. The HUD list hides while the inventory is open.
 - An item the player just dropped is listed but never auto-picked straight back up.
 - Weapon slots full: auto pickup leaves it on the ground. Picking it up by hand (F or the nearby list) swaps:
@@ -48,11 +49,23 @@ Single-player only (decided): nothing is replicated, and no networking is planne
 - "In hand" is tracked (`bHasWeaponInHand`, `WeaponInHandSlot`, `SetWeaponInHand`, `HolsterWeapon`); weapon
   switching keys and the hand socket come later, so for now nothing is in hand and swaps go to Primary.
 
+## Crosshair and aiming
+- A crosshair dot sits in the HUD (`Crosshair`, an Image drawn by the theme). `UInventoryComponent` traces from the
+  camera along it 20 times a second (`AimUpdateInterval`, sphere radius `AimTraceRadius` 12) and keeps the first
+  loose item within `AimPickupReach` (250 cm of the player) as the targeted item (`OnTargetedItemChanged`).
+- Aiming at an item: the crosshair turns amber, the HUD shows "[F]  Pick up AK-47" (`InteractPromptText`, optional
+  box `InteractPrompt`), and its nearby row gets an amber outline and the F hint. The aimed item is listed even if it
+  is just outside the overlap range.
+- F picks up only the aimed item (`PickupAimedItem`); aiming at nothing does nothing. Clicking a nearby row picks up
+  that item. Both are manual pickups (`PickupItemManually`): same rules as auto, except armor is swapped even when
+  the new piece is worse.
+- Crosshair and prompt hide while the inventory is open.
+
 ## Notifications
 - Every inventory message (`PrintInventoryMessage`) is also sent through `OnInventoryMessage(Message, Color)`.
   `UInventoryNotificationWidget` on the HUD shows them (newest at the bottom, max 5, fade out after 3 s).
   Colors as before: green stored, orange partial, yellow ignored, cyan dropped, red failed.
-- The old on-screen debug text (`bShowDebugMessages`) still exists; turn it off once the HUD shows the notifications.
+- The old on-screen debug text (`bShowDebugMessages`) is off by default; the HUD shows the notifications.
 
 ## Dropping from the bag
 - Dropped items are placed on the ground in front of the player (ground trace).
@@ -154,28 +167,44 @@ Single-player only (decided): nothing is replicated, and no networking is planne
 - Stack size and weight are set per data asset (no code defaults).
 
 ## Health
-- Health and armor values stay on the character for now.
+- `UHealthComponent` on the character: MaxHealth 100, CurrentHealth, Boost 0-100. Events `OnHealthChanged`,
+  `OnBoostChanged`, `OnDeath`. `ApplyDamage`, `Heal(Amount, Cap)` (never above the cap, e.g. 75 for bandages),
+  `AddBoost`. Boost heals `BoostHealPerSecond` (0.5) and drains `BoostDrainPerSecond` (0.55); the component only
+  ticks while there is boost. Armor values stay on the armor actors.
+- Test console commands (until real damage and item use exist): `PUBGDamage 30`, `PUBGHeal 50 75`, `PUBGBoost 40`,
+  `PUBGTestUseBar 6`.
+
+## HUD
+- `WBP_PlayerHUD` (PlayerHUDWidget): nearby list, notifications, `StatusPanel` (PlayerStatusWidget: `HealthBar`,
+  optional `HealthText`, `BoostBar`, `StatusBackground`) and `ItemUsePanel` (ItemUseWidget: `UseBar`, optional
+  `ItemNameText`, `TimeText`, `UseBackground`; hidden until an item is being used).
+- Health bar light grey, red at or below 25 % (theme: Health Color, Low Health Fraction); boost bar amber.
 
 ## Consumables
 - Consumable is the main category; Instant heals (bandage, first aid, med kit) and Slow heals (energy drink, painkiller) are sub-types.
 - Each item type gets its own slots in the inventory array, e.g. Bandage ×5 and Energy Drink ×2 are separate slots.
 - `UConsumableData` is a child of `UCoreItemData` (shares name, icon, mesh, weight).
 - One world actor class for all of them: `AConsumable`. The **data class** decides how it heals:
-  - `UPInstantHealData`: heals `TotalHeal` at once (bandage, health kit, med kit).
-  - `UPSlowHealData`: heals `TotalHeal` step by step over `HealDuration` seconds (energy drink, painkiller);
-    the rate per second is calculated (`TotalHeal / HealDuration`), not stored.
+  - `UPInstantHealData`: heals `TotalHeal` up to `HealthCap` when its use time ends (bandage, first aid, med kit).
+  - `UPSlowHealData`: adds `BoostAmount` boost when its use time ends (energy drink, painkiller); boost then heals
+    slowly over time.
   - `UConsumableData` itself is abstract (cannot be created as an asset).
 - Consumables in the bag are data only (the actor is destroyed on pickup), so healing logic lives in the data /
   inventory component, never in an actor subclass. No type enums: differences between items are values
-  (later, with the "use item" step: `UseTime`, `MaxHealthPercent`).
+  (`UseTime`, `TotalHeal`, `HealthCap`, `BoostAmount`).
 - If only part of a pile fits, take what fits and leave the rest on the ground with a reduced count.
 - Leftover piles are picked up only when the player overlaps them again (F key later).
 - No bag equipped → consumables cannot be picked up (no base capacity).
 - When a higher-level bag replaces the equipped one, the contents move into the new bag.
 - The pile size comes from `CurrentItemCount` on the world actor.
-- Heals take time to use and are cancelled by sprint or jump.
-- Bandage and first aid kit heal up to 75% max; med kit heals to 100%.
-- Energy drink and painkiller fill a boost meter that heals over time.
+- Using items (right-click > Use in the bag): `UInventoryComponent::StartItemUse` runs a timer of the item's
+  `UseTime`, slows walking (`UseMoveSpeedMultiplier` 0.5) and shows the HUD use bar (`OnItemUseStarted/Ended`).
+  When the time is up the effect is applied (`UseItem`) and one item leaves the bag. Nothing is used up on cancel.
+- Cancelled by: jumping, starting another item, dropping the last one of that item. Closing the inventory does not cancel.
+- Blocked with a message: heals at or above their cap, boosts when boost is full, while dead. Checked again at the end.
+- `UPInstantHealData` (TotalHeal, HealthCap): Bandage 10 / 75 / 4 s, First Aid 100 / 75 / 6 s, Med Kit 100 / 100 / 8 s.
+- `UPSlowHealData` (BoostAmount): Energy Drink 40 / 4 s, Painkiller 60 / 6 s. Boost heals a little over time
+  while it drains (UHealthComponent).
 
 ## UI
 - All UI logic is in C++ (`Source/.../UIs`); Widget Blueprints only hold layout and styling.
@@ -231,4 +260,4 @@ Single-player only (decided): nothing is replicated, and no networking is planne
   If the data has no mesh, the mesh set on the Blueprint is kept.
 - Consumables use `AConsumable::ConsumableData` as their single data slot (assign a `PInstantHealData` or `PSlowHealData` asset there).
 - Enums for item categories (no GameplayTags for now).
-- Keep the manual ItemID for now.
+- Items are recognised by class (`AItemDefinition`); there is no item interface and no ItemID.

@@ -26,13 +26,16 @@ void UNearbyItemRowWidget::NativePreConstruct()
 	InventoryUIStyle::StyleText(Cast<UTextBlock>(KeyHint), EInventoryTextStyle::Accent);
 }
 
-void UNearbyItemRowWidget::SetItem(AItemDefinition* InItem, UInventoryComponent* InInventoryComponent, bool bIsClosest)
+void UNearbyItemRowWidget::SetItem(AItemDefinition* InItem, UInventoryComponent* InInventoryComponent, bool bIsFKeyTarget, bool bIsAimed)
 {
+	InventoryUIStyle::StyleButton(PickupButton, bIsAimed);
+
 	Item = InItem;
 	InventoryComponent = InInventoryComponent;
 
 	const UCoreItemData* ItemData = IsValid(InItem) ? InItem->GetItemData() : nullptr;
 	SetItemData(ItemData);
+	SetDetails(ItemData, IsValid(InItem) ? InItem->CurrentItemCount : 1);
 
 	const FText Name = (ItemData && !ItemData->ItemName.IsEmpty()) ? ItemData->ItemName
 		: FText::FromString(IsValid(InItem) ? InItem->GetName() : FString());
@@ -48,7 +51,7 @@ void UNearbyItemRowWidget::SetItem(AItemDefinition* InItem, UInventoryComponent*
 
 	if (KeyHint)
 	{
-		KeyHint->SetVisibility(bIsClosest ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+		KeyHint->SetVisibility(bIsFKeyTarget ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 	}
 }
 
@@ -56,6 +59,6 @@ void UNearbyItemRowWidget::HandlePickupClicked()
 {
 	if (InventoryComponent && Item.IsValid())
 	{
-		InventoryComponent->PickupItem(Item.Get());
+		InventoryComponent->PickupItemManually(Item.Get());
 	}
 }

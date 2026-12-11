@@ -14,6 +14,7 @@ DECLARE_DELEGATE_OneParam(FOnBagRowRightClicked, int32 /*SlotId*/);
 
 /**
  * One row in the bag: icon, name and quantity.
+ * Drag a row out of the bag panel to drop the whole slot on the ground (all of a stack). The drag carries a UDragDropOperation tagged DragTag with this row as its Payload.
  * Blueprint layout must contain "ItemImage" (Image), "ItemName" (Text) and "ItemQuantity" (Text).
  */
 UCLASS(Abstract)
@@ -34,11 +35,22 @@ public:
 	/** The bag panel binds this to open the item menu */
 	FOnBagRowRightClicked OnRightClicked;
 
+	/** Tag of the drag operation started from a bag row */
+	static const FName DragTag;
+
 protected:
 	virtual void NativePreConstruct() override;
 	virtual void NativeConstruct() override;
 	virtual bool ShouldHighlightOnHover() const override { return true; }
 	virtual FReply NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
+	virtual void NativeOnDragDetected(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent, UDragDropOperation*& OutOperation) override;
+	virtual void NativeOnDragCancelled(const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation) override;
+
+public:
+	/** Puts the row back to normal after a drag (it is faded while dragged) */
+	void EndDrag();
+
+protected:
 
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UTextBlock> ItemName;
@@ -48,4 +60,7 @@ protected:
 
 private:
 	int32 SlotId = INDEX_NONE;
+
+	/** Name and count, shown on the drag visual */
+	FText DragLabel;
 };

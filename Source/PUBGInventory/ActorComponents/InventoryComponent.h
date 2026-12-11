@@ -8,6 +8,7 @@
 #include "Enums/WeaponSlot.h"
 #include "Enums/InventorySlotChange.h"
 #include "Enums/AmmoType.h"
+#include "Engine/TimerHandle.h"
 #include "InventoryComponent.generated.h"
 
 class AItemDefinition;
@@ -15,6 +16,8 @@ class ABag;
 class AProtection;
 class ABaseWeapon;
 class UCoreItemData;
+class UAudioComponent;
+class USoundBase;
 
 /** One slot in the bag: which item and how many */
 USTRUCT(BlueprintType)
@@ -41,8 +44,17 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnBagItemChanged, int32, SlotId,
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnBagWeightChanged, float, CurrentWeight, float, MaxWeight);
 /** The list of items around the player changed (item came in range, left, was picked up, or its count changed) */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnNearbyItemsChanged);
+
+/** The item under the crosshair changed (null = nothing aimed at) */
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnTargetedItemChanged, AItemDefinition*, TargetedItem);
 /** Every inventory event message (picked up, dropped, bag full...), for on-screen notifications */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnInventoryMessage, const FString&, Message, FColor, Color);
+
+/** An item started being used (the HUD shows the use bar for Duration seconds) */
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnItemUseStarted, UCoreItemData*, ItemData, float, Duration);
+
+/** The use ended: bCompleted is false if it was cancelled or could not be applied */
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnItemUseEnded, UCoreItemData*, ItemData, bool, bCompleted);
 
 
 UCLASS( ClassGroup=(Custom), meta=(BlueprintSpawnableComponent) )
@@ -81,9 +93,39 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Inventory|Pickup")
 	void PickupItem(AItemDefinition* Item);
 
-	/** Picks up the closest nearby item (the F key). Does nothing if no item is in range. */
+	/** Picks up the closest nearby item. Does nothing if no item is in range. */
 	UFUNCTION(BlueprintCallable, Category = "Inventory|Pickup")
 	void PickupClosestItem();
+
+	/**
+	 * Picking up by the player's choice (F key, click in the nearby list). Same as PickupItem, except that
+	 * armor is swapped even when the new piece is worse (auto pickup only ever takes better armor).
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Inventory|Pickup")
+	void PickupItemManually(AItemDefinition* Item);
+
+	/** The F key: picks up the item under the crosshair (within AimPickupReach). Nothing aimed at: nothing happens. */
+	UFUNCTION(BlueprintCallable, Category = "Inventory|Pickup")
+	void PickupAimedItem();
+
+	/** Item under the crosshair and within reach, or null */
+	UFUNCTION(BlueprintPure, Category = "Inventory|Pickup")
+	AItemDefinition* GetTargetedItem() const { return TargetedItem.Get(); }
+
+	UPROPERTY(BlueprintAssignable, Category = "Inventory|Events")
+	FOnTargetedItemChanged OnTargetedItemChanged;
+
+	/** How far from the player (cm) an aimed-at item can be picked up */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Inventory|Pickup", meta = (ClampMin = "50"))
+	float AimPickupReach = 250.f;
+
+	/** Radius (cm) of the crosshair trace, so small items are easy to aim at */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Inventory|Pickup", meta = (ClampMin = "0"))
+	float AimTraceRadius = 12.f;
+
+	/** Seconds between crosshair checks */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Inventory|Pickup", meta = (ClampMin = "0.02"))
+	float AimUpdateInterval = 0.05f;
 
 	/**
 	 * PUBG Mobile auto-pickup rules, checked when an item comes in range:
@@ -94,7 +136,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Inventory|Pickup")
 	bool ShouldAutoPickup(const AItemDefinition* Item) const;
 
-	/** Items in pickup range, closest first (equipped and destroyed items are left out) */
+	/** Items in pickup range, closest first (equipped and destroyed items are left out). Includes the aimed item. */
 	UFUNCTION(BlueprintPure, Category = "Inventory|Pickup")
 	TArray<AItemDefinition*> GetNearbyItems() const;
 
@@ -204,6 +246,11 @@ public:
 	UFUNCTION()
 	void OnPlayerOverlapAmmo(AItemDefinition* AmmoItem);
 
+	// Throwable Functions (stored in the bag only; throwing is not part of this project yet)
+
+	UFUNCTION()
+	void OnPlayerOverlapThrowable(AItemDefinition* ThrowableItem);
+
 	// Bag Storage Functions
 
 	/** Stores as many of the world item as fit in the bag. Destroys the actor if all fit, otherwise lowers its count. */
@@ -256,11 +303,30 @@ public:
 	bool DropItemFromBag(int32 SlotId, int32 Amount = 0);
 
 	/**
-	 * Uses one item from the bag slot (the data class's UseItem decides what happens).
-	 * Removes one item if it was used up. Returns true if it was used.
+	 * Starts using one item of this bag slot (see StartItemUse). Returns true if the use started
+	 * (or finished at once for items without a use time).
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Inventory|Bag")
 	bool UseItemFromBag(int32 SlotId);
+
+	/**
+	 * Starts using one of this item from the bag: takes the item's use time (walking slowed), then applies the
+	 * effect (UseItem) and removes one from the bag. Cancels any use in progress first. Blocked (with a message)
+	 * if the item can't be used now, e.g. a bandage above 75 health.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Inventory|Use")
+	bool StartItemUse(UCoreItemData* ItemData);
+
+	/** Stops the use in progress; nothing is used up. Jumping calls this. */
+	UFUNCTION(BlueprintCallable, Category = "Inventory|Use")
+	void CancelItemUse();
+
+	UFUNCTION(BlueprintPure, Category = "Inventory|Use")
+	bool IsUsingItem() const { return ItemBeingUsed != nullptr; }
+
+	/** Item being used now, or null */
+	UFUNCTION(BlueprintPure, Category = "Inventory|Use")
+	UCoreItemData* GetItemBeingUsed() const { return ItemBeingUsed; }
 
 	/** Copy of the bag slot with this SlotId. False if there is none. */
 	UFUNCTION(BlueprintPure, Category = "Inventory|Bag")
@@ -292,7 +358,7 @@ public:
 
 	/** Show inventory events on screen (they are always written to the Output Log) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Inventory|Debug")
-	bool bShowDebugMessages = true;
+	bool bShowDebugMessages = false;
 
 	/** Prints an inventory event on screen and in the Output Log */
 	void PrintInventoryMessage(const FString& Message, const FColor& Color) const;
@@ -369,6 +435,16 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Inventory|Events")
 	FOnInventoryMessage OnInventoryMessage;
 
+	UPROPERTY(BlueprintAssignable, Category = "Inventory|Events")
+	FOnItemUseStarted OnItemUseStarted;
+
+	UPROPERTY(BlueprintAssignable, Category = "Inventory|Events")
+	FOnItemUseEnded OnItemUseEnded;
+
+	/** Walking speed while using an item, as a fraction of normal speed */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Inventory|Use", meta = (ClampMin = "0", ClampMax = "1"))
+	float UseMoveSpeedMultiplier = 0.5f;
+
 	// Equipment Sockets (add these sockets to the character's skeleton)
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Inventory|Equipment")
@@ -400,6 +476,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Inventory|Drop")
 	float DropDistance = 100.f;
 
+	/**
+	 * Dropped items land at a random spot in a box around the drop point, so they don't pile on top of each other.
+	 * X: how far forward or back from Drop Distance, Y: how far left or right (half sizes, in cm). 0,0 = always the same spot.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Inventory|Drop")
+	FVector2D DropScatterExtent = FVector2D(50.f, 80.f);
+
 	/** How far down to look for the ground when dropping an item */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Inventory|Drop")
 	float DropTraceDepth = 500.f;
@@ -413,6 +496,46 @@ public:
 	float PickupDelayAfterDrop = 0.5f;
 
 private:
+	/** Traces from the camera along the crosshair and updates TargetedItem (runs on a timer) */
+	void UpdateTargetedItem();
+
+	TWeakObjectPtr<AItemDefinition> TargetedItem;
+
+	FTimerHandle AimTimer;
+
+	/** True during PickupItemManually: allows swapping to worse armor */
+	bool bManualPickup = false;
+
+	/** The use time is up: apply the effect and remove one item */
+	void FinishItemUse();
+
+	/** Clears the use state and gives back the walking speed (no event) */
+	void EndItemUseState();
+
+	UPROPERTY(Transient)
+	TObjectPtr<UCoreItemData> ItemBeingUsed;
+
+	FTimerHandle ItemUseTimer;
+
+	/** Walking speed before the use slowed it (restored when the use ends) */
+	float WalkSpeedBeforeUse = 0.f;
+
+	/** Which inventory sound to play (the sounds are set in Project Settings > PUBG Inventory UI > Sounds) */
+	enum class EInventorySound : uint8 { Pickup, Drop, UseFinish, UseCancel, Error };
+
+	/** Plays one of the inventory sounds in 2D (nothing if it is not set) */
+	void PlayInventorySound(EInventorySound Sound) const;
+
+	/** Starts the sound that plays during an item use */
+	void StartUseSound(const UCoreItemData* ItemData);
+
+	/** Stops the item use sound, if one is playing */
+	void StopUseSound();
+
+	/** Sound playing during the current item use */
+	UPROPERTY(Transient)
+	TObjectPtr<UAudioComponent> UseSoundComponent;
+
 	/** Spawns a world pile of this item (the data's WorldItemClass) in front of the player. Null if it can't. */
 	AItemDefinition* SpawnDroppedItem(UCoreItemData* ItemData, int32 Count);
 

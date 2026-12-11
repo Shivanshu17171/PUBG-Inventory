@@ -16,4 +16,6 @@ class PUBGINVENTORY_API UAmmoData : public UCoreItemData
 public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ammo")
 	EAmmoType AmmoType = EAmmoType::None;
+
+	virtual void GetDetailLines(TArray<FText>& OutLines) const override;
 };

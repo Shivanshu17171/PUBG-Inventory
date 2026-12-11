@@ -35,6 +35,9 @@ public:
 	/** Shows the menu's actions for this slot */
 	void OpenForSlot(UInventoryComponent* InInventoryComponent, const FInventoryItem& BagSlot);
 
+	/** Opens straight on the amount slider to drop part of this stack (used when a stack is dragged out of the bag) */
+	void OpenDropAmountForSlot(UInventoryComponent* InInventoryComponent, const FInventoryItem& BagSlot);
+
 	/** The slot changed while the menu is open: keep the slider's maximum in step */
 	void RefreshSlot(const FInventoryItem& BagSlot);
 

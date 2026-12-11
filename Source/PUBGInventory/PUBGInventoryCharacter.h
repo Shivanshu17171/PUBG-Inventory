@@ -37,6 +37,10 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta = (AllowPrivateAccess = "true"))
 	class UInventoryComponent* InventoryComponent;
 
+	/** Health and boost */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta = (AllowPrivateAccess = "true"))
+	class UHealthComponent* HealthComponent;
+
 protected:
 
 	/** Jump Input Action */
@@ -121,14 +125,6 @@ public:
 	/** An inventory item stopped overlapping the player (walked away, picked up or destroyed) */
 	FOnItemOverlap OnItemEndOverlap;
 
-public:
-
-	//Player attributes
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	float MaxHealth = 100.f;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	float CurrentHealth = 100.f;
+	// Health lives in HealthComponent (max health, boost and events)
 };
 

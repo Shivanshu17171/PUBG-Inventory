@@ -9,9 +9,9 @@ void AGunWeapon::BeginPlay()
 	Super::BeginPlay();
 
 	// PUBG Mobile style: a gun in the world starts with a full magazine
-	if (const UGunData* GunData = GetGunData(); GunData && WeaponReadWriteData.CurrentBulletsInMag <= 0.f)
+	if (const UGunData* GunData = GetGunData(); GunData && WeaponReadWriteData.CurrentBulletsInMag <= 0)
 	{
-		WeaponReadWriteData.CurrentBulletsInMag = GunData->WeaponMagazineSize;
+		WeaponReadWriteData.CurrentBulletsInMag = FMath::RoundToInt32(GunData->WeaponMagazineSize);
 	}
 }
 

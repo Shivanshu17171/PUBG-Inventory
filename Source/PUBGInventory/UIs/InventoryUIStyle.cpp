@@ -108,13 +108,15 @@ namespace InventoryUIStyle
 		Border->SetBrushColor(UInventoryUISettings::Get()->ScreenDimColor);
 	}
 
-	void StyleButton(UButton* Button)
+	void StyleButton(UButton* Button, bool bHighlighted)
 	{
 		if (!Button || !IsEnabled()) return;
 		const UInventoryUISettings* Theme = UInventoryUISettings::Get();
 
 		FButtonStyle Style = Button->GetStyle();
-		Style.SetNormal(FSlateRoundedBoxBrush(Theme->SlotColor, Theme->CornerRadius, Theme->OutlineColor, 1.f));
+		Style.SetNormal(bHighlighted
+			? FSlateRoundedBoxBrush(Theme->SlotColor * 1.2f, Theme->CornerRadius, Theme->AccentColor, 1.5f)
+			: FSlateRoundedBoxBrush(Theme->SlotColor, Theme->CornerRadius, Theme->OutlineColor, 1.f));
 		Style.SetHovered(FSlateRoundedBoxBrush(Theme->SlotColor * 1.35f, Theme->CornerRadius, Theme->AccentColor, 1.f));
 		Style.SetPressed(FSlateRoundedBoxBrush(Theme->AccentColor * 0.8f, Theme->CornerRadius, Theme->AccentColor, 1.f));
 		Style.SetNormalPadding(FMargin(10.f, 6.f));
@@ -127,12 +129,19 @@ namespace InventoryUIStyle
 	{
 		if (!Bar || !IsEnabled()) return;
 		const UInventoryUISettings* Theme = UInventoryUISettings::Get();
+		StyleBarFill(Bar, Percent >= 0.9f ? Theme->DangerColor : Theme->AccentColor);
+	}
+
+	void StyleBarFill(UProgressBar* Bar, const FLinearColor& FillColor)
+	{
+		if (!Bar || !IsEnabled()) return;
+		const UInventoryUISettings* Theme = UInventoryUISettings::Get();
 
 		FProgressBarStyle Style = Bar->GetWidgetStyle();
 		Style.SetBackgroundImage(FSlateRoundedBoxBrush(Theme->EmptySlotColor, 3.f, Theme->OutlineColor, 1.f));
 		Style.SetFillImage(FSlateRoundedBoxBrush(FLinearColor::White, 3.f));
 		Bar->SetWidgetStyle(Style);
-		Bar->SetFillColorAndOpacity(Percent >= 0.9f ? Theme->DangerColor : Theme->AccentColor);
+		Bar->SetFillColorAndOpacity(FillColor);
 	}
 
 	UBorder* FindFirstBorder(UUserWidget* Widget)

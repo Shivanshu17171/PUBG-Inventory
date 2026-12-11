@@ -9,6 +9,8 @@
 #include "UIs/WeaponPanelWidget.h"
 #include "UIs/NearbyItemsPanelWidget.h"
 #include "UIs/InventoryUIStyle.h"
+#include "UIs/BagItemSlotWidget.h"
+#include "Blueprint/DragDropOperation.h"
 
 void UInventoryUI::NativeConstruct()
 {
@@ -46,4 +48,19 @@ FReply UInventoryUI::NativeOnMouseButtonDown(const FGeometry& InGeometry, const 
 	// Row right-clicks and the menu's own buttons handle their clicks first, so they never reach this
 	CloseMenus();
 	return Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
+}
+
+bool UInventoryUI::NativeOnDrop(const FGeometry& InGeometry, const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation)
+{
+	// Drops on the bag panel are handled (ignored) there, so anything reaching here is outside the bag
+	if (InOperation && InOperation->Tag == UBagItemSlotWidget::DragTag.ToString())
+	{
+		if (UBagItemSlotWidget* Row = Cast<UBagItemSlotWidget>(InOperation->Payload))
+		{
+			if (BagItemPanel) BagItemPanel->HandleRowDroppedOutside(Row);
+			else Row->EndDrag();
+		}
+		return true;
+	}
+	return Super::NativeOnDrop(InGeometry, InDragDropEvent, InOperation);
 }

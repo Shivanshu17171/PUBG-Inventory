@@ -40,11 +40,14 @@ namespace InventoryUIStyle
 	/** Full-screen dim behind the inventory */
 	PUBGINVENTORY_API void StyleScreenDim(UBorder* Border);
 
-	/** Dark button with an accent outline on hover and an accent fill when pressed */
-	PUBGINVENTORY_API void StyleButton(UButton* Button);
+	/** Dark button with an accent outline on hover and an accent fill when pressed. Highlighted: accent outline always. */
+	PUBGINVENTORY_API void StyleButton(UButton* Button, bool bHighlighted = false);
 
 	/** Weight bar: accent fill, red when almost full */
 	PUBGINVENTORY_API void StyleBar(UProgressBar* Bar, float Percent);
+
+	/** Any bar in the theme's shape (dark rounded track) with this fill color */
+	PUBGINVENTORY_API void StyleBarFill(UProgressBar* Bar, const FLinearColor& FillColor);
 
 	/** First Border in the widget's own tree (used as the slot / row background), or null */
 	PUBGINVENTORY_API UBorder* FindFirstBorder(UUserWidget* Widget);

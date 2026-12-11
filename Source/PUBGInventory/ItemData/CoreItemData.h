@@ -57,6 +57,21 @@ public:
 	 */
 	virtual bool UseItem(UInventoryComponent* Inventory) const { return false; }
 
+	/** Seconds the player spends using one (0 = at once). The effect is applied when the time is up. */
+	virtual float GetUseTime() const { return 0.f; }
+
+	/**
+	 * True if one can be used right now (e.g. a bandage is useless above 75 health).
+	 * Checked when the use starts and again when it finishes. OutReason is shown to the player when false.
+	 */
+	virtual bool CanUseNow(UInventoryComponent* Inventory, FString& OutReason) const { return CanBeUsed(); }
+
+	/**
+	 * Lines shown in the item's hover details under its name and description (e.g. "Heals +10 HP, up to 75").
+	 * Each data class adds its own; weight is added by the UI. Overrides call Super first.
+	 */
+	virtual void GetDetailLines(TArray<FText>& OutLines) const {}
+
 
 	
 };

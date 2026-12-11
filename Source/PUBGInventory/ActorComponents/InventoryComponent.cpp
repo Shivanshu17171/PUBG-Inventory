@@ -10,14 +10,23 @@
 #include "ItemData/ConsumableData.h"
 #include "Items/Ammo.h"
 #include "ItemData/AmmoData.h"
+#include "Items/Throwable.h"
+#include "ItemData/ThrowableData.h"
 #include "Items/Weapon/BaseWeapon.h"
 #include "Items/Weapon/GunWeapon.h"
 #include "ActorComponents/InventoryComponent.h"
 #include "Components/BoxComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "TimerManager.h"
+#include "GameFramework/Controller.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 #include "Engine/Engine.h"
 #include "PUBGInventory.h"
+#include "UIs/InventoryUISettings.h"
+#include "Kismet/GameplayStatics.h"
+#include "Components/AudioComponent.h"
+#include "Sound/SoundBase.h"
 
 namespace
 {
@@ -48,7 +57,69 @@ void UInventoryComponent::BeginPlay()
 	{
 		PUBGInventoryCharacter->OnItemOverlap.AddDynamic(this, &UInventoryComponent::OnItemOverlap);
 		PUBGInventoryCharacter->OnItemEndOverlap.AddDynamic(this, &UInventoryComponent::OnItemEndOverlap);
-	}	
+	}
+
+	// Crosshair targeting (a timer, not a tick: a few checks a second are enough)
+	GetWorld()->GetTimerManager().SetTimer(AimTimer, this, &UInventoryComponent::UpdateTargetedItem, AimUpdateInterval, true);
+}
+
+void UInventoryComponent::UpdateTargetedItem()
+{
+	AItemDefinition* NewTarget = nullptr;
+
+	const APawn* OwnerPawn = Cast<APawn>(GetOwner());
+	AController* Controller = OwnerPawn ? OwnerPawn->GetController() : nullptr;
+	if (Controller && Controller->IsLocalPlayerController())
+	{
+		// From the camera along the crosshair, far enough to pass the player (third person camera behind them)
+		FVector ViewLocation;
+		FRotator ViewRotation;
+		Controller->GetPlayerViewPoint(ViewLocation, ViewRotation);
+		const FVector OwnerLocation = OwnerPawn->GetActorLocation();
+		const float TraceLength = FVector::Dist(ViewLocation, OwnerLocation) + AimPickupReach;
+		const FVector TraceEnd = ViewLocation + ViewRotation.Vector() * TraceLength;
+
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(ItemAimTrace), false, OwnerPawn);
+		TArray<FHitResult> Hits;
+		GetWorld()->SweepMultiByChannel(Hits, ViewLocation, TraceEnd, FQuat::Identity, ECC_Visibility,
+			FCollisionShape::MakeSphere(AimTraceRadius), Params);
+
+		// Hits come nearest first; items only overlap, walls and floors block (the last hit)
+		for (const FHitResult& Hit : Hits)
+		{
+			AItemDefinition* Item = Cast<AItemDefinition>(Hit.GetActor());
+			if (IsValid(Item) && !Item->IsActorBeingDestroyed() && !Item->GetAttachParentActor()
+				&& FVector::Dist(Item->GetActorLocation(), OwnerLocation) <= AimPickupReach)
+			{
+				NewTarget = Item;
+				break;
+			}
+			if (Hit.bBlockingHit) break;
+		}
+	}
+
+	if (NewTarget != TargetedItem.Get())
+	{
+		TargetedItem = NewTarget;
+		OnTargetedItemChanged.Broadcast(NewTarget);
+		OnNearbyItemsChanged.Broadcast(); // the aimed item is shown (and highlighted) in the nearby list
+	}
+}
+
+void UInventoryComponent::PickupItemManually(AItemDefinition* Item)
+{
+	bManualPickup = true;
+	PickupItem(Item);
+	bManualPickup = false;
+}
+
+void UInventoryComponent::PickupAimedItem()
+{
+	// F only takes what the crosshair is on; the nearby list is for everything else
+	if (AItemDefinition* Aimed = GetTargetedItem())
+	{
+		PickupItemManually(Aimed);
+	}
 }
 
 void UInventoryComponent::OnItemOverlap(AActor* OtherActor)
@@ -99,6 +170,10 @@ void UInventoryComponent::PickupItem(AItemDefinition* Item)
 		OnPlayerOverlapAmmo(Item);
 		break;
 
+	case EItemType::Throwable:
+		OnPlayerOverlapThrowable(Item);
+		break;
+
 	default:
 		PrintInventoryMessage(FString::Printf(TEXT("%s is not an inventory item type"), *Item->GetName()), FColor::Yellow);
 		break;
@@ -114,6 +189,17 @@ void UInventoryComponent::AutoPickupItem(AItemDefinition* Item)
 	if (const AConsumable* Consumable = Cast<AConsumable>(Item))
 	{
 		if (UConsumableData* Data = Consumable->ConsumableData)
+		{
+			const int32 AmountWanted = Data->AutoPickupLimit - GetItemCountInBag(Data);
+			if (AmountWanted > 0) StoreItemInBag(Item, Data, AmountWanted);
+			RefreshNearbyItems();
+			return;
+		}
+	}
+	// Throwables: same, up to their own limit (default 3)
+	if (const AThrowable* Throwable = Cast<AThrowable>(Item))
+	{
+		if (UThrowableData* Data = Throwable->ThrowableData)
 		{
 			const int32 AmountWanted = Data->AutoPickupLimit - GetItemCountInBag(Data);
 			if (AmountWanted > 0) StoreItemInBag(Item, Data, AmountWanted);
@@ -180,6 +266,14 @@ bool UInventoryComponent::ShouldAutoPickup(const AItemDefinition* Item) const
 		return GetItemCountInBag(Consumable->ConsumableData) < Consumable->ConsumableData->AutoPickupLimit;
 	}
 
+	case EItemType::Throwable:
+	{
+		// Throwables until the bag holds the item's auto-pickup limit (default 3)
+		const AThrowable* Throwable = Cast<AThrowable>(Item);
+		if (!IsValid(Throwable) || !IsValid(Throwable->ThrowableData) || !HasBag()) return false;
+		return GetItemCountInBag(Throwable->ThrowableData) < Throwable->ThrowableData->AutoPickupLimit;
+	}
+
 	default:
 		return false; // anything else: pick from the list
 	}
@@ -209,6 +303,10 @@ TArray<AItemDefinition*> UInventoryComponent::GetNearbyItems() const
 			Items.Add(Item);
 		}
 	}
+
+	// The aimed item can be just outside the overlap range: list it too
+	AItemDefinition* Aimed = TargetedItem.Get();
+	if (IsValid(Aimed) && !Aimed->IsActorBeingDestroyed() && Aimed->GetAttachParentActor() != Owner) Items.AddUnique(Aimed);
 
 	// Closest first
 	if (Owner)
@@ -255,6 +353,7 @@ EItemType UInventoryComponent::GetItemType(const AItemDefinition* Item) const
 	if (Cast<AConsumable>(Item))  return EItemType::Consumable;
 	if (Cast<ABaseWeapon>(Item))  return EItemType::Weapon;
 	if (Cast<AAmmo>(Item))        return EItemType::Ammo;
+	if (Cast<AThrowable>(Item))   return EItemType::Throwable;
 	return EItemType::None;
 }
 
@@ -311,8 +410,12 @@ void UInventoryComponent::DetachItemFromPlayer(AItemDefinition* Item)
 		MarkAsDropped(Item);
 		Item->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
 
-		// Start in front of the player and trace down to find the ground
-		const FVector TraceStart = PUBGInventoryCharacter->GetActorLocation() + PUBGInventoryCharacter->GetActorForwardVector() * DropDistance;
+		// Start at a random spot in a box in front of the player (so drops don't stack up) and trace down to find the ground
+		const float ForwardOffset = DropDistance + FMath::FRandRange(-DropScatterExtent.X, DropScatterExtent.X);
+		const float SideOffset = FMath::FRandRange(-DropScatterExtent.Y, DropScatterExtent.Y);
+		const FVector TraceStart = PUBGInventoryCharacter->GetActorLocation()
+			+ PUBGInventoryCharacter->GetActorForwardVector() * ForwardOffset
+			+ PUBGInventoryCharacter->GetActorRightVector() * SideOffset;
 		const FVector TraceEnd = TraceStart - FVector(0.f, 0.f, DropTraceDepth);
 
 		FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(ItemDropTrace), false);
@@ -345,6 +448,7 @@ bool UInventoryComponent::DropBag(ABag* BagItem, bool bIsSwap)
 	if (!bIsSwap && ItemArray.Num() > 0)
 	{
 		PrintInventoryMessage(FString::Printf(TEXT("Can't drop %s: empty the bag first"), *GetItemDisplayName(BagItem)), FColor::Red);
+		PlayInventorySound(EInventorySound::Error);
 		return false;
 	}
 
@@ -353,6 +457,7 @@ bool UInventoryComponent::DropBag(ABag* BagItem, bool bIsSwap)
 	OnBagChanged.Broadcast(nullptr);
 	BroadcastBagWeight();
 	PrintInventoryMessage(FString::Printf(TEXT("Dropped: %s"), *GetItemDisplayName(BagItem)), FColor::Cyan);
+	if (!bIsSwap) PlayInventorySound(EInventorySound::Drop); // a swap already plays the pickup sound
 	return true;
 }
 
@@ -383,7 +488,8 @@ void UInventoryComponent::OnPlayerOverlapArmor(AItemDefinition* ArmorItem)
 void UInventoryComponent::OnPlayerOverlapBodyArmor(AProtection* ArmorItem)
 {
 	if (!IsValid(ArmorItem) || !IsValid(ArmorItem->ArmorData) || ArmorItem == EquippedVest) return;
-	if (!ShouldReplaceArmor(EquippedVest, ArmorItem))
+	// Auto pickup only takes better armor; the player can still swap to any piece by hand
+	if (!bManualPickup && !ShouldReplaceArmor(EquippedVest, ArmorItem))
 	{
 		PrintInventoryMessage(FString::Printf(TEXT("Ignored %s: equipped %s is better"),
 			*GetItemDisplayName(ArmorItem), *GetItemDisplayName(EquippedVest)), FColor::Yellow);
@@ -396,7 +502,8 @@ void UInventoryComponent::OnPlayerOverlapBodyArmor(AProtection* ArmorItem)
 void UInventoryComponent::OnPlayerOverlapHeadArmor(AProtection* ArmorItem)
 {
 	if (!IsValid(ArmorItem) || !IsValid(ArmorItem->ArmorData) || ArmorItem == EquippedHelmet) return;
-	if (!ShouldReplaceArmor(EquippedHelmet, ArmorItem))
+	// Auto pickup only takes better armor; the player can still swap to any piece by hand
+	if (!bManualPickup && !ShouldReplaceArmor(EquippedHelmet, ArmorItem))
 	{
 		PrintInventoryMessage(FString::Printf(TEXT("Ignored %s: equipped %s is better"),
 			*GetItemDisplayName(ArmorItem), *GetItemDisplayName(EquippedHelmet)), FColor::Yellow);
@@ -410,6 +517,7 @@ void UInventoryComponent::OnItemPickedUp(AItemDefinition* Item)
 {
 	if (!IsValid(Item)) return;
 	PrintInventoryMessage(FString::Printf(TEXT("Picked up: %s"), *GetItemDisplayName(Item)), FColor::Green);
+	PlayInventorySound(EInventorySound::Pickup);
 }
 
 FString UInventoryComponent::GetItemDisplayName(const AItemDefinition* Item) const
@@ -651,6 +759,20 @@ void UInventoryComponent::OnPlayerOverlapAmmo(AItemDefinition* AmmoItem)
 	StoreItemInBag(Ammo, Ammo->AmmoData);
 }
 
+void UInventoryComponent::OnPlayerOverlapThrowable(AItemDefinition* ThrowableItem)
+{
+	AThrowable* Throwable = Cast<AThrowable>(ThrowableItem);
+	if (!IsValid(Throwable)) return;
+	if (!IsValid(Throwable->ThrowableData))
+	{
+		PrintInventoryMessage(FString::Printf(TEXT("%s has no Throwable Data"), *Throwable->GetName()), FColor::Red);
+		return;
+	}
+
+	// Stored like heals and ammo: needs a bag, takes what fits, leaves the rest
+	StoreItemInBag(Throwable, Throwable->ThrowableData);
+}
+
 int32 UInventoryComponent::GetItemCountInBag(const UCoreItemData* ItemData) const
 {
 	int32 Total = 0;
@@ -669,6 +791,7 @@ void UInventoryComponent::StoreItemInBag(AItemDefinition* WorldItem, UCoreItemDa
 	if (!HasBag())
 	{
 		PrintInventoryMessage(FString::Printf(TEXT("No bag: can't pick up %s"), *ItemName), FColor::Red);
+		PlayInventorySound(EInventorySound::Error);
 		return;
 	}
 
@@ -686,11 +809,13 @@ void UInventoryComponent::StoreItemInBag(AItemDefinition* WorldItem, UCoreItemDa
 	{
 		PrintInventoryMessage(FString::Printf(TEXT("Bag full: no space for %s (needs %.2f, free %.2f)"), *ItemName,
 			ItemData->ItemWeight, GetMaxBagWeight() - GetCurrentBagWeight()), FColor::Red);
+		PlayInventorySound(EInventorySound::Error);
 		return;
 	}
 
 	AddToItemArray(ItemData, AmountToStore);
 	BroadcastBagWeight();
+	PlayInventorySound(EInventorySound::Pickup);
 
 	const float CurrentWeight = GetCurrentBagWeight();
 	const float MaxWeight = GetMaxBagWeight();
@@ -821,6 +946,12 @@ int32 UInventoryComponent::RemoveFromBagSlot(int32 SlotId, int32 Amount)
 		const FInventoryItem RemovedSlot = Slot;
 		ItemArray.RemoveAt(SlotIndex);
 		OnBagItemChanged.Broadcast(SlotId, EInventorySlotChange::Removed, RemovedSlot);
+
+		// The last one of the item being used is gone (dropped): stop the use
+		if (ItemBeingUsed && RemovedSlot.ItemData == ItemBeingUsed && GetItemCountInBag(ItemBeingUsed) <= 0)
+		{
+			CancelItemUse();
+		}
 	}
 
 	BroadcastBagWeight();
@@ -858,6 +989,7 @@ bool UInventoryComponent::DropItemFromBag(int32 SlotId, int32 Amount)
 	RemoveFromBagSlot(SlotId, AmountToDrop);
 	PrintInventoryMessage(FString::Printf(TEXT("Dropped: %s x%d (bag %.2f / %.2f)"), *GetItemDisplayName(DroppedItem),
 		AmountToDrop, GetCurrentBagWeight(), GetMaxBagWeight()), FColor::Cyan);
+	PlayInventorySound(EInventorySound::Drop);
 	return true;
 }
 
@@ -865,14 +997,101 @@ bool UInventoryComponent::UseItemFromBag(int32 SlotId)
 {
 	const int32 SlotIndex = FindBagSlotIndex(SlotId);
 	if (SlotIndex == INDEX_NONE) return false;
+	return StartItemUse(ItemArray[SlotIndex].ItemData);
+}
 
-	UCoreItemData* ItemData = ItemArray[SlotIndex].ItemData;
-	if (!IsValid(ItemData) || !ItemData->CanBeUsed()) return false;
+bool UInventoryComponent::StartItemUse(UCoreItemData* ItemData)
+{
+	if (!IsValid(ItemData) || !ItemData->CanBeUsed() || GetItemCountInBag(ItemData) <= 0) return false;
 
-	// The data class does the work; one item is removed only if it was used up
-	if (!ItemData->UseItem(this)) return false;
-	RemoveFromBagSlot(SlotId, 1);
+	// Using another item replaces the current use (like PUBG)
+	if (IsUsingItem()) CancelItemUse();
+
+	FString Reason;
+	if (!ItemData->CanUseNow(this, Reason))
+	{
+		PrintInventoryMessage(Reason, FColor::Yellow);
+		PlayInventorySound(EInventorySound::Error);
+		return false;
+	}
+
+	ItemBeingUsed = ItemData;
+
+	// Slow walk while using
+	if (IsValid(PUBGInventoryCharacter) && PUBGInventoryCharacter->GetCharacterMovement())
+	{
+		UCharacterMovementComponent* Movement = PUBGInventoryCharacter->GetCharacterMovement();
+		WalkSpeedBeforeUse = Movement->MaxWalkSpeed;
+		Movement->MaxWalkSpeed = WalkSpeedBeforeUse * UseMoveSpeedMultiplier;
+	}
+
+	const float UseTime = ItemData->GetUseTime();
+	if (UseTime > 0.f) StartUseSound(ItemData);
+	OnItemUseStarted.Broadcast(ItemData, UseTime);
+
+	if (UseTime <= 0.f)
+	{
+		FinishItemUse();
+	}
+	else
+	{
+		GetWorld()->GetTimerManager().SetTimer(ItemUseTimer, this, &UInventoryComponent::FinishItemUse, UseTime, false);
+	}
 	return true;
+}
+
+void UInventoryComponent::FinishItemUse()
+{
+	UCoreItemData* ItemData = ItemBeingUsed;
+	EndItemUseState();
+	if (!IsValid(ItemData)) return;
+
+	const FString ItemName = ItemData->ItemName.IsEmpty() ? ItemData->GetName() : ItemData->ItemName.ToString();
+
+	// Health or the bag may have changed during the use time (boost healing, the item dropped)
+	FString Reason;
+	bool bCompleted = false;
+	if (GetItemCountInBag(ItemData) <= 0)
+	{
+		PrintInventoryMessage(FString::Printf(TEXT("No %s left"), *ItemName), FColor::Yellow);
+	}
+	else if (!ItemData->CanUseNow(this, Reason))
+	{
+		PrintInventoryMessage(Reason, FColor::Yellow);
+	}
+	else if (ItemData->UseItem(this))
+	{
+		RemoveItemFromBag(ItemData, 1);
+		PrintInventoryMessage(FString::Printf(TEXT("Used: %s"), *ItemName), FColor::Green);
+		bCompleted = true;
+	}
+
+	PlayInventorySound(bCompleted ? EInventorySound::UseFinish : EInventorySound::Error);
+	OnItemUseEnded.Broadcast(ItemData, bCompleted);
+}
+
+void UInventoryComponent::CancelItemUse()
+{
+	UCoreItemData* ItemData = ItemBeingUsed;
+	if (!ItemData) return;
+
+	EndItemUseState();
+	PrintInventoryMessage(FString::Printf(TEXT("Cancelled: %s"), *ItemData->ItemName.ToString()), FColor::Yellow);
+	PlayInventorySound(EInventorySound::UseCancel);
+	OnItemUseEnded.Broadcast(ItemData, false);
+}
+
+void UInventoryComponent::EndItemUseState()
+{
+	ItemBeingUsed = nullptr;
+	if (GetWorld()) GetWorld()->GetTimerManager().ClearTimer(ItemUseTimer);
+	StopUseSound();
+
+	if (WalkSpeedBeforeUse > 0.f && IsValid(PUBGInventoryCharacter) && PUBGInventoryCharacter->GetCharacterMovement())
+	{
+		PUBGInventoryCharacter->GetCharacterMovement()->MaxWalkSpeed = WalkSpeedBeforeUse;
+	}
+	WalkSpeedBeforeUse = 0.f;
 }
 
 bool UInventoryComponent::GetBagSlot(int32 SlotId, FInventoryItem& OutSlot) const
@@ -959,4 +1178,44 @@ bool UInventoryComponent::WasJustDropped(const AItemDefinition* Item) const
 	if (!IsValid(Item) || !GetWorld()) return false;
 	const double* DropTime = RecentlyDroppedItems.Find(const_cast<AItemDefinition*>(Item));
 	return DropTime && GetWorld()->GetTimeSeconds() - *DropTime <= PickupDelayAfterDrop;
+}
+
+void UInventoryComponent::PlayInventorySound(EInventorySound Sound) const
+{
+	const UInventoryUISettings* Settings = UInventoryUISettings::Get();
+	const TSoftObjectPtr<USoundBase>* SoundRef = nullptr;
+	switch (Sound)
+	{
+	case EInventorySound::Pickup:		SoundRef = &Settings->PickupSound; break;
+	case EInventorySound::Drop:			SoundRef = &Settings->DropSound; break;
+	case EInventorySound::UseFinish:	SoundRef = &Settings->UseFinishSound; break;
+	case EInventorySound::UseCancel:	SoundRef = &Settings->UseCancelSound; break;
+	case EInventorySound::Error:		SoundRef = &Settings->ErrorSound; break;
+	}
+	if (!SoundRef || SoundRef->IsNull()) return;
+
+	if (USoundBase* SoundAsset = SoundRef->LoadSynchronous())
+	{
+		UGameplayStatics::PlaySound2D(this, SoundAsset, Settings->SoundVolume);
+	}
+}
+
+void UInventoryComponent::StartUseSound(const UCoreItemData* ItemData)
+{
+	StopUseSound();
+
+	// The item's own Use Sound first, else the one from Project Settings
+	const UInventoryUISettings* Settings = UInventoryUISettings::Get();
+	USoundBase* SoundAsset = nullptr;
+	if (const UConsumableData* Consumable = Cast<UConsumableData>(ItemData)) SoundAsset = Consumable->UseSound;
+	if (!SoundAsset && !Settings->UseStartSound.IsNull()) SoundAsset = Settings->UseStartSound.LoadSynchronous();
+	if (!SoundAsset) return;
+
+	UseSoundComponent = UGameplayStatics::SpawnSound2D(this, SoundAsset, Settings->SoundVolume);
+}
+
+void UInventoryComponent::StopUseSound()
+{
+	if (IsValid(UseSoundComponent)) UseSoundComponent->Stop();
+	UseSoundComponent = nullptr;
 }

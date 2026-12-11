@@ -12,6 +12,10 @@
 #include "UIs/InventoryUI.h"
 #include "UIs/PlayerHUDWidget.h"
 #include "ActorComponents/InventoryComponent.h"
+#include "ActorComponents/HealthComponent.h"
+#include "UIs/ItemUseWidget.h"
+#include "TimerManager.h"
+#include "Engine/Engine.h"
 #include "PUBGInventory.h"
 #include "Widgets/Input/SVirtualJoystick.h"
 
@@ -179,7 +183,66 @@ void APUBGInventoryPlayerController::InitHUDForPawn(APawn* InPawn)
 	if (HUDWidget && InPawn)
 	{
 		HUDWidget->InitHUD(InPawn->FindComponentByClass<UInventoryComponent>());
+		HUDWidget->InitHealth(InPawn->FindComponentByClass<UHealthComponent>());
 	}
+}
+
+namespace
+{
+	/** Test commands confirm what they did, on screen and in the Output Log */
+	void LogHealth(const UHealthComponent* Health, const TCHAR* What)
+	{
+		const FString Message = FString::Printf(TEXT("%s: health %.0f / %.0f, boost %.0f"), What,
+			Health->GetHealth(), Health->GetMaxHealth(), Health->GetBoost());
+		UE_LOG(LogPUBGInventory, Log, TEXT("%s"), *Message);
+		if (GEngine) GEngine->AddOnScreenDebugMessage(-1, 3.f, FColor::Cyan, Message);
+	}
+}
+
+void APUBGInventoryPlayerController::PUBGDamage(float Amount)
+{
+	if (UHealthComponent* Health = GetPawn() ? GetPawn()->FindComponentByClass<UHealthComponent>() : nullptr)
+	{
+		// The console passes 0 for a missing number, so 0 means "use the default"
+		Health->ApplyDamage(Amount > 0.f ? Amount : 20.f);
+		LogHealth(Health, TEXT("Damage"));
+	}
+}
+
+void APUBGInventoryPlayerController::PUBGHeal(float Amount, float Cap)
+{
+	if (UHealthComponent* Health = GetPawn() ? GetPawn()->FindComponentByClass<UHealthComponent>() : nullptr)
+	{
+		Health->Heal(Amount > 0.f ? Amount : 20.f, Cap);
+		LogHealth(Health, TEXT("Heal"));
+	}
+}
+
+void APUBGInventoryPlayerController::PUBGBoost(float Amount)
+{
+	if (UHealthComponent* Health = GetPawn() ? GetPawn()->FindComponentByClass<UHealthComponent>() : nullptr)
+	{
+		Health->AddBoost(Amount > 0.f ? Amount : 40.f);
+		LogHealth(Health, TEXT("Boost"));
+	}
+}
+
+void APUBGInventoryPlayerController::PUBGTestUseBar(float Seconds)
+{
+	UItemUseWidget* UseBar = HUDWidget ? HUDWidget->GetItemUsePanel() : nullptr;
+	if (!UseBar)
+	{
+		UE_LOG(LogPUBGInventory, Warning, TEXT("The HUD has no ItemUsePanel"));
+		return;
+	}
+
+	if (Seconds <= 0.f) Seconds = 4.f;
+	UseBar->ShowUse(INVTEXT("Bandage"), Seconds);
+	TWeakObjectPtr<UItemUseWidget> WeakBar = UseBar;
+	GetWorldTimerManager().SetTimer(TestUseBarTimer, [WeakBar]()
+	{
+		if (WeakBar.IsValid()) WeakBar->HideUse();
+	}, FMath::Max(Seconds, 0.1f), false);
 }
 
 void APUBGInventoryPlayerController::PickupClosestItem()
@@ -188,7 +251,7 @@ void APUBGInventoryPlayerController::PickupClosestItem()
 	{
 		if (UInventoryComponent* Inventory = ControlledPawn->FindComponentByClass<UInventoryComponent>())
 		{
-			Inventory->PickupClosestItem();
+			Inventory->PickupAimedItem();
 		}
 	}
 }

@@ -30,4 +30,6 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Gun")
 	float WeaponMagazineSize;
+
+	virtual void GetDetailLines(TArray<FText>& OutLines) const override;
 };

@@ -10,8 +10,9 @@
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "InputActionValue.h"
-#include "Interfaces/InventoryItemInterface.h"
+#include "ItemDefinition/ItemDefinition.h"
 #include "ActorComponents/InventoryComponent.h"
+#include "ActorComponents/HealthComponent.h"
 #include "PUBGInventory.h"
 
 APUBGInventoryCharacter::APUBGInventoryCharacter()
@@ -56,6 +57,7 @@ APUBGInventoryCharacter::APUBGInventoryCharacter()
 
 
 	InventoryComponent = CreateDefaultSubobject<UInventoryComponent>(TEXT("InventoryComponent"));
+	HealthComponent = CreateDefaultSubobject<UHealthComponent>(TEXT("HealthComponent"));
 }
 
 void APUBGInventoryCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
@@ -130,6 +132,9 @@ void APUBGInventoryCharacter::DoLook(float Yaw, float Pitch)
 
 void APUBGInventoryCharacter::DoJumpStart()
 {
+	// Jumping cancels a heal or boost in progress (nothing is used up)
+	if (InventoryComponent) InventoryComponent->CancelItemUse();
+
 	// signal the character to jump
 	Jump();
 }
@@ -142,7 +147,8 @@ void APUBGInventoryCharacter::DoJumpEnd()
 
 void APUBGInventoryCharacter::OnBeginOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
 {
-	if (OtherActor && OtherActor->Implements<UInventoryItemInterface>())
+	// Every inventory item is an AItemDefinition
+	if (Cast<AItemDefinition>(OtherActor))
 	{
 		//UE_LOG(LogTemp, Error, TEXT("'%s' has overlapped with an inventory item: '%s'"), *GetNameSafe(this), *GetNameSafe(OtherActor));
 		OnItemOverlap.Broadcast(OtherActor);
@@ -151,7 +157,7 @@ void APUBGInventoryCharacter::OnBeginOverlap(UPrimitiveComponent* OverlappedComp
 
 void APUBGInventoryCharacter::OnEndOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex)
 {
-	if (OtherActor && OtherActor->Implements<UInventoryItemInterface>())
+	if (Cast<AItemDefinition>(OtherActor))
 	{
 		OnItemEndOverlap.Broadcast(OtherActor);
 	}
