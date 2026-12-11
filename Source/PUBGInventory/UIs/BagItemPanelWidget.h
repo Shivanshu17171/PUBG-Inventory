@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Blueprint/UserWidget.h"
+#include "UIs/InventoryPanelWidget.h"
 #include "Enums/InventorySlotChange.h"
 #include "ActorComponents/InventoryComponent.h"
 #include "BagItemPanelWidget.generated.h"
@@ -11,14 +11,21 @@
 class UInventoryComponent;
 class UBagItemSlotWidget;
 class UPanelWidget;
+class UBagItemActionMenu;
+class UProgressBar;
+class UTextBlock;
+class ABag;
 
 /**
  * Lists the items in the bag. Builds the list once, then adds, updates or removes single rows by SlotId.
  * Blueprint layout must contain a panel (e.g. Vertical Box) named "BagItemContainer".
  * Set "Slot Widget Class" in Class Defaults to the row widget (e.g. WBP_BagItemSlot).
+ * Set "Action Menu Class" to the right-click menu (e.g. WBP_BagItemActionMenu).
+ * Optional: "WeightBar" (Progress Bar) and "WeightText" (Text) show the bag's weight / capacity;
+ * "EmptyText" (Text) says "No backpack" or "Backpack is empty" when there is nothing to list.
  */
 UCLASS(Abstract)
-class PUBGINVENTORY_API UBagItemPanelWidget : public UUserWidget
+class PUBGINVENTORY_API UBagItemPanelWidget : public UInventoryPanelWidget
 {
 	GENERATED_BODY()
 
@@ -27,18 +34,37 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Inventory UI")
 	void InitPanel(UInventoryComponent* InInventoryComponent);
 
+	/** Hides the right-click menu (e.g. when the inventory closes) */
+	UFUNCTION(BlueprintCallable, Category = "Inventory UI")
+	void CloseActionMenu();
+
 protected:
+	virtual FText GetDefaultTitle() const override { return INVTEXT("Backpack"); }
+	virtual void NativePreConstruct() override;
 	virtual void NativeDestruct() override;
 
 	/** Row widget created for each bag slot */
 	UPROPERTY(EditAnywhere, Category = "Inventory UI")
 	TSubclassOf<UBagItemSlotWidget> SlotWidgetClass;
 
+	/** Menu shown when a row is right-clicked (Use / Drop) */
+	UPROPERTY(EditAnywhere, Category = "Inventory UI")
+	TSubclassOf<UBagItemActionMenu> ActionMenuClass;
+
 	UPROPERTY(BlueprintReadOnly, Category = "Inventory UI")
 	TObjectPtr<UInventoryComponent> InventoryComponent;
 
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UPanelWidget> BagItemContainer;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UProgressBar> WeightBar;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> WeightText;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> EmptyText;
 
 private:
 	UFUNCTION()
@@ -53,6 +79,22 @@ private:
 	void RemoveRow(int32 SlotId);
 
 	void UnbindEvents();
+
+	UFUNCTION()
+	void HandleBagWeightChanged(float CurrentWeight, float MaxWeight);
+
+	UFUNCTION()
+	void HandleBagChanged(ABag* NewBag);
+
+	/** Updates the weight bar, weight text and empty text from the inventory */
+	void RefreshSummary();
+
+	/** Opens the item menu for the row at the mouse position */
+	void HandleRowRightClicked(int32 SlotId);
+
+	/** Created on the first right-click, then only shown and hidden */
+	UPROPERTY(Transient)
+	TObjectPtr<UBagItemActionMenu> ActionMenu;
 
 	/** SlotId -> row widget, so single rows can be updated without rebuilding the list */
 	UPROPERTY(Transient)

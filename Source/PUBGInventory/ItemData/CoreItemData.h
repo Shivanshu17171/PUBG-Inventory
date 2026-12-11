@@ -7,6 +7,7 @@
 #include "CoreItemData.generated.h"
 
 class AItemDefinition;
+class UInventoryComponent;
 
 /**
  * 
@@ -46,6 +47,15 @@ public:
 	/** Actor class spawned in the world when this item is dropped from the inventory */
 	UPROPERTY(BlueprintReadWrite, EditAnywhere)
 	TSubclassOf<AItemDefinition> WorldItemClass;
+
+	/** True if the bag menu shows "Use" for this item (consumables). Other items (ammo) only have "Drop". */
+	virtual bool CanBeUsed() const { return false; }
+
+	/**
+	 * Uses one of this item. Each data class that can be used overrides this.
+	 * Return true if one item was used up: the inventory then removes it from the bag.
+	 */
+	virtual bool UseItem(UInventoryComponent* Inventory) const { return false; }
 
 
 	

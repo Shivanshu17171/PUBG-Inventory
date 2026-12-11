@@ -14,6 +14,7 @@ class ABaseWeapon;
  * Blueprint layout must contain "ItemImage" (Image), "WeaponName", "AmmoTypeText" and "AmmoCountText" (Text).
  * When empty, only the weapon content is hidden; keep the slot's background (e.g. a grey Border) in the layout.
  * Melee weapons hide the ammo texts.
+ * Optional: "SlotLabel" (Text), always shown, e.g. "1  Primary" (set by the weapon panel).
  */
 UCLASS(Abstract)
 class PUBGINVENTORY_API UWeaponSlotWidget : public UInventorySlotWidget
@@ -27,7 +28,15 @@ public:
 
 	virtual void ClearSlot() override;
 
+	/** Text of the optional "SlotLabel" */
+	void SetSlotLabel(const FText& Label);
+
 protected:
+	virtual void NativePreConstruct() override;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> SlotLabel;
+
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UTextBlock> WeaponName;
 

@@ -27,6 +27,8 @@ public:
 	virtual void ClearSlot() override;
 
 protected:
+	virtual void NativePreConstruct() override;
+
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UTextBlock> ShieldCurrentDurability;
 

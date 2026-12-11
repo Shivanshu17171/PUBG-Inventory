@@ -3,6 +3,7 @@
 
 #include "UIs/WeaponSlotWidget.h"
 #include "Components/TextBlock.h"
+#include "UIs/InventoryUIStyle.h"
 #include "Items/Weapon/BaseWeapon.h"
 #include "Items/Weapon/GunWeapon.h"
 #include "ItemData/GunData.h"
@@ -38,6 +39,21 @@ void UWeaponSlotWidget::SetWeapon(const ABaseWeapon* Weapon, int32 AmmoInBag)
 		FText::AsNumber(BulletsInMag), FText::AsNumber(AmmoInBag)));
 
 	SetAmmoVisible(true);
+}
+
+void UWeaponSlotWidget::NativePreConstruct()
+{
+	Super::NativePreConstruct();
+
+	InventoryUIStyle::StyleText(SlotLabel, EInventoryTextStyle::Sub);
+	InventoryUIStyle::StyleText(WeaponName, EInventoryTextStyle::Body);
+	InventoryUIStyle::StyleText(AmmoTypeText, EInventoryTextStyle::Sub);
+	InventoryUIStyle::StyleText(AmmoCountText, EInventoryTextStyle::Accent);
+}
+
+void UWeaponSlotWidget::SetSlotLabel(const FText& Label)
+{
+	if (SlotLabel) SlotLabel->SetText(Label);
 }
 
 void UWeaponSlotWidget::ClearSlot()

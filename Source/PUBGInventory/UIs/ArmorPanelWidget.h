@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Blueprint/UserWidget.h"
+#include "UIs/InventoryPanelWidget.h"
 #include "ArmorPanelWidget.generated.h"
 
 class UInventoryComponent;
@@ -17,7 +17,7 @@ class ABag;
  * Blueprint layout must contain "HelmetSlot" and "VestSlot" (ArmorSlotWidget) and "BagSlot" (InventorySlotWidget).
  */
 UCLASS(Abstract)
-class PUBGINVENTORY_API UArmorPanelWidget : public UUserWidget
+class PUBGINVENTORY_API UArmorPanelWidget : public UInventoryPanelWidget
 {
 	GENERATED_BODY()
 
@@ -27,6 +27,8 @@ public:
 	void InitPanel(UInventoryComponent* InInventoryComponent);
 
 protected:
+	virtual FText GetDefaultTitle() const override { return INVTEXT("Equipment"); }
+
 	virtual void NativeDestruct() override;
 
 	UPROPERTY(BlueprintReadOnly, Category = "Inventory UI")

@@ -1,6 +1,7 @@
 # PUBG Inventory – Design Decisions
 
 Single-player PUBG-style inventory in Unreal Engine 5.6. All logic in C++.
+Single-player only (decided): nothing is replicated, and no networking is planned.
 
 ## Work order
 1. Build the inventory storing system first: Bag → Armor → Consumables.
@@ -12,7 +13,8 @@ Single-player PUBG-style inventory in Unreal Engine 5.6. All logic in C++.
 ## Status
 - Bag: pickup tested and working. Stored in `EquippedBag`, dropped onto the ground, capacity is a decimal,
   only a higher level replaces the equipped bag.
-  Pending: bag contents, dropping items that don't fit.
+  Bag swap keeps the contents (`DropBag(Bag, true)`); the new bag then drops what does not fit (`DropOverflowItems`).
+  Dropping the bag on its own is blocked while it has items in it (for now): empty the bag first.
 - Armor: stored in `EquippedVest` / `EquippedHelmet`. Swap rule: higher level wins, equal level → higher durability.
   Pending: testing; mesh/icon data on the armor assets (placeholders for now).
 - Every inventory event is printed on screen and in the Output Log via `PrintInventoryMessage` (debug; toggle with `bShowDebugMessages`):
@@ -21,16 +23,67 @@ Single-player PUBG-style inventory in Unreal Engine 5.6. All logic in C++.
 - Equipment state is read through `HasBag()`, `HasVest()`, `HasHelmet()` (no duplicate bool flags).
 - Consumables: stored in the bag as data (`FInventoryItem`: item data + count) in `ItemArray`.
   `StoreItemInBag` checks free weight, stores what fits, destroys the world actor or lowers its count.
-  Pending: testing; dropping items from the bag (spawn `WorldItemClass` and set its data).
+  Removing / dropping from the bag is done (see "Dropping from the bag"). Pending: testing.
 - Weapons: stored in `EquippedPrimary` / `EquippedSecondary` / `EquippedPistol` / `EquippedMelee`.
   Pending: swap/drop by key.
 - Ammo: stored in the bag like consumables (`AAmmo` + `UAmmoData`). Pending: testing.
 - Still to store: throwables, then attachments (later).
 
-## Pickup
-- Pickup happens on overlap for now.
-- Every action is its own function so a key press (F) can call it later.
+## Pickup (PUBG Mobile style)
+- Items in range (overlapping the player's capsule) are kept in a nearby list (`GetNearbyItems`, closest first,
+  `OnNearbyItemsChanged`). Equipped and destroyed items are left out.
+- Auto-pickup when an item comes in range (`ShouldAutoPickup`, switch off with `bAutoPickup`):
+  bag / vest / helmet if none is equipped; a weapon if every slot it can go in is empty (e.g. no main gun at all);
+  ammo if an equipped gun uses it and the bag has none of that type; heals while the bag holds fewer than the
+  item's `AutoPickupLimit` (on the consumable data asset, default 5), taking only enough to reach it.
+  Anything else (upgrades, second gun, more heals, more ammo) is picked from the list or with F.
+- `PickupItem(Item)` runs all the normal rules (free slot, better armor/bag, bag weight, partial piles). It is used by
+  auto-pickup, the F key (`PickupClosestItem`, the top item of the list) and a click on a row in the list.
+- On PC: the list is on the HUD (F takes the top item, which shows the key hint) and in the Tab inventory screen,
+  where any item can be clicked. The HUD list hides while the inventory is open.
+- An item the player just dropped is listed but never auto-picked straight back up.
+- Weapon slots full: auto pickup leaves it on the ground. Picking it up by hand (F or the nearby list) swaps:
+  it replaces the weapon in hand if it fits that slot, otherwise Primary (for rifles), otherwise its own slot
+  (pistol -> Pistol, knife -> Melee). The old weapon drops; the new one goes in hand if the old one was.
+- "In hand" is tracked (`bHasWeaponInHand`, `WeaponInHandSlot`, `SetWeaponInHand`, `HolsterWeapon`); weapon
+  switching keys and the hand socket come later, so for now nothing is in hand and swaps go to Primary.
+
+## Notifications
+- Every inventory message (`PrintInventoryMessage`) is also sent through `OnInventoryMessage(Message, Color)`.
+  `UInventoryNotificationWidget` on the HUD shows them (newest at the bottom, max 5, fade out after 3 s).
+  Colors as before: green stored, orange partial, yellow ignored, cyan dropped, red failed.
+- The old on-screen debug text (`bShowDebugMessages`) still exists; turn it off once the HUD shows the notifications.
+
+## Dropping from the bag
 - Dropped items are placed on the ground in front of the player (ground trace).
+- `DropItemFromBag(SlotId, Amount)` spawns one pile of `WorldItemClass` in front of the player with the data and count set
+  (Amount <= 0 = the whole slot). The item is spawned first; if that fails (no `WorldItemClass`, wrong data type) the
+  items stay in the bag and a red message is printed.
+- `RemoveFromBagSlot(SlotId, Amount)` / `RemoveItemFromBag(ItemData, Amount)` take items out without spawning anything
+  (for using heals and reloading later). They fire `OnBagItemChanged` (Updated, or Removed at 0) and `OnBagWeightChanged`.
+- `DropOverflowItems()` runs after the bag changes: it drops from the last slot first, and only as many as needed to get
+  back under the capacity. Weightless items never drop.
+- A dropped item (bag item, bag, armor, weapon) is not picked up again for `PickupDelayAfterDrop` seconds (0.5),
+  so it does not go straight back into the inventory. Walk away and back to pick it up.
+
+## Using items
+- `UCoreItemData::CanBeUsed()` says if an item has a Use action (false by default; `UConsumableData` returns true).
+- `UCoreItemData::UseItem(Inventory)` does the work, in the data class (bag items are data, not actors).
+  Returns true if one item was used up; `UInventoryComponent::UseItemFromBag(SlotId)` then removes one.
+- `UConsumableData::UseItem` is a placeholder for now: it prints a message and uses nothing (healing comes later).
+
+## Bag item menu (right-click)
+- Right-click on a bag row opens `UBagItemActionMenu` right under that row, aligned to its left edge
+  (class set on the bag panel: Action Menu Class).
+- Which buttons show comes from the item's data: Use only if `CanBeUsed()` (consumables); Drop for every bag item.
+  So consumables get Use + Drop, ammo gets Drop only.
+- Drop on a single item (count 1, e.g. any non-stackable item) drops it at once.
+  Drop on a stack opens an amount slider (1 to count, starts at the whole stack) with Confirm / Cancel.
+- The menu has the row's width and a dark style with an amber accent (PUBG-like). Its colors and fonts are set in C++
+  (`UBagItemActionMenu` Class Defaults > Menu Style) and also show in the designer; untick Apply Menu Style to style it
+  by hand. This is the one widget styled from C++, on request.
+- The menu closes after an action, on Cancel, on a click anywhere else on the inventory screen, when the slot is removed,
+  and when the inventory closes. If the slot's count changes while the slider is open, the slider's maximum follows it.
 
 ## Storage
 - Equipment is stored as separate variables in the inventory component: Helmet, Vest, Bag, and one per weapon slot.
@@ -147,6 +200,25 @@ Single-player PUBG-style inventory in Unreal Engine 5.6. All logic in C++.
 - The player controller opens/closes the inventory with Tab (`ToggleInventoryAction`, `InventoryUIClass`).
   The widget is created once on the first open, gets its inventory component from the pawn, and is then only
   shown/hidden (so Construct and event binding run once). While open: cursor shown, camera look paused, movement allowed.
+
+## UI look (theme)
+- One theme for every inventory widget: dark panels, amber accent, simple and flat. It lives in
+  Project Settings > Game > PUBG Inventory UI (`UInventoryUISettings`, saved in DefaultGame.ini) and is applied
+  from C++ (`InventoryUIStyle`) in NativePreConstruct, so the designer shows it too. "Apply Theme" off = style by hand.
+- Colors: panel (16,18,21,225), slot (34,38,43), empty slot (24,27,31), outline (62,67,74), accent amber (242,169,0),
+  danger red (222,72,60), text (232,232,232), sub text (150,156,164). Corners 4 px, panel padding 10.
+- Text roles: Title (panel titles, bold, uppercase, amber), Body (item names), Sub (labels, ammo type: small, grey,
+  uppercase), Accent (quantities, ammo count, durability: bold, amber).
+- Panels (equipment, backpack, weapons, nearby) share `UInventoryPanelWidget`: optional `PanelBackground` (Border)
+  and `PanelTitle` (Text, default titles "Equipment", "Backpack", "Weapons", "Nearby").
+- Slots style their `SlotBackground` Border (or the first Border in the layout): lighter with an item, darker and
+  faded when empty. Bag rows get an amber outline on hover.
+- Weapon slots show an optional `SlotLabel` ("1  Primary" ... "4  Melee"), always visible.
+- The backpack shows weight as a bar and "current / max" (optional `WeightBar`, `WeightText`); the bar turns red at
+  90 %. Optional `EmptyText` says "No backpack" or "Backpack is empty".
+- The inventory screen dims the game behind it (optional `ScreenBackground` Border).
+- Buttons (nearby rows, item menu) are dark with an amber outline on hover and an amber fill when pressed.
+- Notifications sit in small dark pills outlined in the message's color.
 
 ## Technical
 - The item category comes from the item's class (`ABag` → Bag, `AProtection` → Armor, `AConsumable` → Consumable, `ABaseWeapon` → Weapon, `AAmmo` → Ammo). There is no hand-set Item Type field.

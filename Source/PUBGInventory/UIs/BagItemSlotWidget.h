@@ -9,6 +9,9 @@
 
 class UTextBlock;
 
+/** Sent when the row is right-clicked, with the row's bag SlotId */
+DECLARE_DELEGATE_OneParam(FOnBagRowRightClicked, int32 /*SlotId*/);
+
 /**
  * One row in the bag: icon, name and quantity.
  * Blueprint layout must contain "ItemImage" (Image), "ItemName" (Text) and "ItemQuantity" (Text).
@@ -25,10 +28,24 @@ public:
 
 	virtual void ClearSlot() override;
 
+	/** Bag SlotId this row shows (INDEX_NONE when empty) */
+	int32 GetSlotId() const { return SlotId; }
+
+	/** The bag panel binds this to open the item menu */
+	FOnBagRowRightClicked OnRightClicked;
+
 protected:
+	virtual void NativePreConstruct() override;
+	virtual void NativeConstruct() override;
+	virtual bool ShouldHighlightOnHover() const override { return true; }
+	virtual FReply NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
+
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UTextBlock> ItemName;
 
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UTextBlock> ItemQuantity;
+
+private:
+	int32 SlotId = INDEX_NONE;
 };

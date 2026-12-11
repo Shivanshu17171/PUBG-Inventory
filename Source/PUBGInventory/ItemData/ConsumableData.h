@@ -19,4 +19,16 @@ public:
 	/** Total health this item restores */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Heal")
 	float TotalHeal;
+
+	/**
+	 * Auto-pickup keeps picking this item up until the bag holds this many (0 = never auto-pick).
+	 * More can still be picked up with F or from the nearby list.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pickup", meta = (ClampMin = "0"))
+	int32 AutoPickupLimit = 5;
+
+	virtual bool CanBeUsed() const override { return true; }
+
+	/** Heals the player (not implemented yet: only prints a message and uses nothing) */
+	virtual bool UseItem(UInventoryComponent* Inventory) const override;
 };

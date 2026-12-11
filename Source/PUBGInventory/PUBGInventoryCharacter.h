@@ -108,12 +108,18 @@ public:
 	UFUNCTION()
 	void OnBeginOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor,	UPrimitiveComponent* OtherComp,	int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult);
 
+	UFUNCTION()
+	void OnEndOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex);
+
 
 public:
 
 	// Delegates
 	DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnItemOverlap, AActor*, OverlappedActor);
 	FOnItemOverlap OnItemOverlap;
+
+	/** An inventory item stopped overlapping the player (walked away, picked up or destroyed) */
+	FOnItemOverlap OnItemEndOverlap;
 
 public:
 

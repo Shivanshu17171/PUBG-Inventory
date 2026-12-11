@@ -23,6 +23,16 @@ void UWeaponPanelWidget::InitPanel(UInventoryComponent* InInventoryComponent)
 	RefreshAllSlots();
 }
 
+void UWeaponPanelWidget::NativePreConstruct()
+{
+	Super::NativePreConstruct();
+
+	if (PrimarySlot)   PrimarySlot->SetSlotLabel(INVTEXT("1  Primary"));
+	if (SecondarySlot) SecondarySlot->SetSlotLabel(INVTEXT("2  Secondary"));
+	if (PistolSlot)    PistolSlot->SetSlotLabel(INVTEXT("3  Pistol"));
+	if (MeleeSlot)     MeleeSlot->SetSlotLabel(INVTEXT("4  Melee"));
+}
+
 void UWeaponPanelWidget::NativeDestruct()
 {
 	UnbindEvents();

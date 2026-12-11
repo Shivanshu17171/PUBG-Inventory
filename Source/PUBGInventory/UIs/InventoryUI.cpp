@@ -7,6 +7,8 @@
 #include "UIs/ArmorPanelWidget.h"
 #include "UIs/BagItemPanelWidget.h"
 #include "UIs/WeaponPanelWidget.h"
+#include "UIs/NearbyItemsPanelWidget.h"
+#include "UIs/InventoryUIStyle.h"
 
 void UInventoryUI::NativeConstruct()
 {
@@ -23,7 +25,25 @@ void UInventoryUI::NativeConstruct()
 	if (ArmorPanel) ArmorPanel->InitPanel(InventoryComponent);
 	if (BagItemPanel) BagItemPanel->InitPanel(InventoryComponent);
 	if (WeaponPanel) WeaponPanel->InitPanel(InventoryComponent);
+	if (NearbyItemsPanel) NearbyItemsPanel->InitPanel(InventoryComponent);
 
 	Super::NativeConstruct();
 }
 
+void UInventoryUI::NativePreConstruct()
+{
+	Super::NativePreConstruct();
+	InventoryUIStyle::StyleScreenDim(ScreenBackground);
+}
+
+void UInventoryUI::CloseMenus()
+{
+	if (BagItemPanel) BagItemPanel->CloseActionMenu();
+}
+
+FReply UInventoryUI::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
+{
+	// Row right-clicks and the menu's own buttons handle their clicks first, so they never reach this
+	CloseMenus();
+	return Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
+}

@@ -3,6 +3,7 @@
 
 #include "UIs/ArmorSlotWidget.h"
 #include "Components/TextBlock.h"
+#include "UIs/InventoryUIStyle.h"
 #include "Items/Protection.h"
 #include "ItemData/PProtectionItemData.h"
 
@@ -19,6 +20,12 @@ void UArmorSlotWidget::SetArmor(const AProtection* Armor)
 	ShieldCurrentDurability->SetText(FText::AsNumber(Armor->ArmorUpdateData.CurrentShieldMultiplier));
 	ShieldCurrentDurability->SetVisibility(ESlateVisibility::HitTestInvisible);
 	if (ShieldOverlay) ShieldOverlay->SetVisibility(ESlateVisibility::HitTestInvisible);
+}
+
+void UArmorSlotWidget::NativePreConstruct()
+{
+	Super::NativePreConstruct();
+	InventoryUIStyle::StyleText(ShieldCurrentDurability, EInventoryTextStyle::Accent);
 }
 
 void UArmorSlotWidget::ClearSlot()

@@ -39,6 +39,10 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnBagChanged, ABag*, NewBag);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnWeaponChanged, EWeaponSlot, WeaponSlot, ABaseWeapon*, NewWeapon);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnBagItemChanged, int32, SlotId, EInventorySlotChange, Change, const FInventoryItem&, Item);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnBagWeightChanged, float, CurrentWeight, float, MaxWeight);
+/** The list of items around the player changed (item came in range, left, was picked up, or its count changed) */
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnNearbyItemsChanged);
+/** Every inventory event message (picked up, dropped, bag full...), for on-screen notifications */
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnInventoryMessage, const FString&, Message, FColor, Color);
 
 
 UCLASS( ClassGroup=(Custom), meta=(BlueprintSpawnableComponent) )
@@ -60,8 +64,43 @@ public:
 	class APUBGInventoryCharacter* PUBGInventoryCharacter;
 
 
+	/** An item came in range: it is added to the nearby list and picked up at once if an auto-pickup rule fits */
 	UFUNCTION()
 	void OnItemOverlap(AActor* OtherActor);
+
+	/** An item went out of range: it is removed from the nearby list */
+	UFUNCTION()
+	void OnItemEndOverlap(AActor* OtherActor);
+
+	// Pickup
+
+	/**
+	 * Picks up the item with all the normal rules (free slot, better armor/bag, bag weight...).
+	 * Used by auto-pickup, the F key and a click in the nearby list.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Inventory|Pickup")
+	void PickupItem(AItemDefinition* Item);
+
+	/** Picks up the closest nearby item (the F key). Does nothing if no item is in range. */
+	UFUNCTION(BlueprintCallable, Category = "Inventory|Pickup")
+	void PickupClosestItem();
+
+	/**
+	 * PUBG Mobile auto-pickup rules, checked when an item comes in range:
+	 * bag / vest / helmet if none is equipped; a weapon if every slot it can go in is empty;
+	 * ammo if an equipped gun uses it and the bag has none of it;
+	 * heals while the bag holds fewer than their AutoPickupLimit (default 5), and then only up to that limit.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Inventory|Pickup")
+	bool ShouldAutoPickup(const AItemDefinition* Item) const;
+
+	/** Items in pickup range, closest first (equipped and destroyed items are left out) */
+	UFUNCTION(BlueprintPure, Category = "Inventory|Pickup")
+	TArray<AItemDefinition*> GetNearbyItems() const;
+
+	/** Turn off to only pick up with F or the nearby list */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Inventory|Pickup")
+	bool bAutoPickup = true;
 
 	
 	// Bag Functions
@@ -72,9 +111,14 @@ public:
 	UFUNCTION()
 	void OnPlayerPickupBag(ABag* BagItem);
 
-	UFUNCTION()
-	void DropBag(ABag* BagItem);
-		
+	/**
+	 * Drops the equipped bag on the ground. Returns false if it was not dropped.
+	 * bIsSwap = true is used when a better bag replaces it: the items stay and move into the new bag.
+	 * Otherwise the drop is blocked while the bag still has items in it (empty the bag first).
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Inventory|Bag")
+	bool DropBag(ABag* BagItem, bool bIsSwap = false);
+
 	
 	// Armor Functions
 	UFUNCTION()
@@ -100,7 +144,10 @@ public:
 
 	// Weapon Functions
 
-	/** Puts the weapon in a free slot that fits its category. Leaves it on the ground if there is none. */
+	/**
+	 * Puts the weapon in a free slot that fits its category. If every fitting slot is full, it replaces one
+	 * (see ChooseWeaponSlotToReplace) and the old weapon drops. Auto pickup never gets here with full slots.
+	 */
 	UFUNCTION()
 	void OnPlayerOverlapWeapon(AItemDefinition* WeaponItem);
 
@@ -124,6 +171,29 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Inventory|Weapons")
 	bool IsWeaponEquipped(const ABaseWeapon* Weapon) const;
 
+	/**
+	 * Slot a picked-up weapon replaces when all its slots are full: the weapon in hand if the new one fits that
+	 * slot, else Primary if it fits there, else its first allowed slot (pistol -> Pistol, knife -> Melee).
+	 */
+	UFUNCTION(BlueprintPure, Category = "Inventory|Weapons")
+	bool ChooseWeaponSlotToReplace(const ABaseWeapon* Weapon, EWeaponSlot& OutSlot) const;
+
+	/** Marks the weapon in this slot as the one in hand (weapon switching calls this; drawing comes later) */
+	UFUNCTION(BlueprintCallable, Category = "Inventory|Weapons")
+	void SetWeaponInHand(EWeaponSlot WeaponSlot);
+
+	/** Nothing in hand */
+	UFUNCTION(BlueprintCallable, Category = "Inventory|Weapons")
+	void HolsterWeapon();
+
+	/** Weapon in hand, or null */
+	UFUNCTION(BlueprintPure, Category = "Inventory|Weapons")
+	ABaseWeapon* GetWeaponInHand() const;
+
+	/** True if a weapon is in hand; OutSlot is its slot */
+	UFUNCTION(BlueprintPure, Category = "Inventory|Weapons")
+	bool GetWeaponInHandSlot(EWeaponSlot& OutSlot) const;
+
 	// Consumable Functions
 
 	UFUNCTION()
@@ -138,7 +208,11 @@ public:
 
 	/** Stores as many of the world item as fit in the bag. Destroys the actor if all fit, otherwise lowers its count. */
 	UFUNCTION()
-	void StoreItemInBag(AItemDefinition* WorldItem, UCoreItemData* ItemData);
+	void StoreItemInBag(AItemDefinition* WorldItem, UCoreItemData* ItemData, int32 MaxAmount = -1);
+
+	/** How many of this item are in the bag (summed over all its slots) */
+	UFUNCTION(BlueprintPure, Category = "Inventory")
+	int32 GetItemCountInBag(const UCoreItemData* ItemData) const;
 
 	/** How many of this item fit in the free bag weight (0 if no bag) */
 	UFUNCTION(BlueprintPure, Category = "Inventory")
@@ -159,6 +233,45 @@ public:
 	/** Adds the amount to the slot of this item, or creates a new slot */
 	UFUNCTION()
 	void AddToItemArray(UCoreItemData* ItemData, int32 Amount);
+
+	/**
+	 * Takes up to Amount out of the bag slot (the items are gone, nothing is spawned).
+	 * Removes the slot when it reaches 0. Returns how many were taken.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Inventory|Bag")
+	int32 RemoveFromBagSlot(int32 SlotId, int32 Amount);
+
+	/**
+	 * Takes up to Amount of this item out of the bag, across all its slots (last slot first).
+	 * For using items later (heals, reloading). Returns how many were taken.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Inventory|Bag")
+	int32 RemoveItemFromBag(UCoreItemData* ItemData, int32 Amount);
+
+	/**
+	 * Drops items from a bag slot on the ground in front of the player, as one pile.
+	 * Amount <= 0 drops the whole slot. Returns false (and keeps the items) if nothing could be spawned.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Inventory|Bag")
+	bool DropItemFromBag(int32 SlotId, int32 Amount = 0);
+
+	/**
+	 * Uses one item from the bag slot (the data class's UseItem decides what happens).
+	 * Removes one item if it was used up. Returns true if it was used.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Inventory|Bag")
+	bool UseItemFromBag(int32 SlotId);
+
+	/** Copy of the bag slot with this SlotId. False if there is none. */
+	UFUNCTION(BlueprintPure, Category = "Inventory|Bag")
+	bool GetBagSlot(int32 SlotId, FInventoryItem& OutSlot) const;
+
+	/** Drops items, last slot first, until the bag weight is within the bag's capacity */
+	UFUNCTION(BlueprintCallable, Category = "Inventory|Bag")
+	void DropOverflowItems();
+
+	/** Index of the bag slot with this SlotId in ItemArray, or INDEX_NONE */
+	int32 FindBagSlotIndex(int32 SlotId) const;
 
 	
 
@@ -214,6 +327,13 @@ public:
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Inventory|Equipment")
 	ABaseWeapon* EquippedMelee = nullptr;
 
+	/** True while a weapon is in hand; WeaponInHandSlot says which */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Inventory|Equipment")
+	bool bHasWeaponInHand = false;
+
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Inventory|Equipment")
+	EWeaponSlot WeaponInHandSlot = EWeaponSlot::Primary;
+
 	UFUNCTION(BlueprintPure, Category = "Inventory|Equipment")
 	bool HasBag() const;
 
@@ -242,6 +362,12 @@ public:
 
 	UPROPERTY(BlueprintAssignable, Category = "Inventory|Events")
 	FOnBagWeightChanged OnBagWeightChanged;
+
+	UPROPERTY(BlueprintAssignable, Category = "Inventory|Events")
+	FOnNearbyItemsChanged OnNearbyItemsChanged;
+
+	UPROPERTY(BlueprintAssignable, Category = "Inventory|Events")
+	FOnInventoryMessage OnInventoryMessage;
 
 	// Equipment Sockets (add these sockets to the character's skeleton)
 
@@ -278,7 +404,39 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Inventory|Drop")
 	float DropTraceDepth = 500.f;
 
+	/**
+	 * Seconds after a drop during which the dropped item is not picked up again.
+	 * A dropped item lands next to the player and would otherwise overlap and be picked straight back up.
+	 * The overlap only starts once, so the player has to walk away and come back to pick it up.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Inventory|Drop")
+	float PickupDelayAfterDrop = 0.5f;
+
 private:
+	/** Spawns a world pile of this item (the data's WorldItemClass) in front of the player. Null if it can't. */
+	AItemDefinition* SpawnDroppedItem(UCoreItemData* ItemData, int32 Count);
+
+	/** Marks the item as just dropped, so the overlap it causes does not pick it up again */
+	void MarkAsDropped(AItemDefinition* Item);
+
+	/** True while the item is inside its PickupDelayAfterDrop window */
+	bool WasJustDropped(const AItemDefinition* Item) const;
+
+	/** Items currently in pickup range (weak: they can be destroyed at any time) */
+	TArray<TWeakObjectPtr<AItemDefinition>> NearbyItems;
+
+	/** Picks up an item because an auto-pickup rule fits (heals only up to their auto-pickup limit) */
+	void AutoPickupItem(AItemDefinition* Item);
+
+	/** Drops items that are gone or equipped from NearbyItems, then sends OnNearbyItemsChanged */
+	void RefreshNearbyItems();
+
+	/** True if an equipped gun uses this ammo type */
+	bool HasGunForAmmo(EAmmoType AmmoType) const;
+
+	/** Items dropped recently and the world time they were dropped */
+	TMap<TWeakObjectPtr<AItemDefinition>, double> RecentlyDroppedItems;
+
 	/** Sends the current weight and capacity to OnBagWeightChanged */
 	void BroadcastBagWeight();
 

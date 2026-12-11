@@ -16,7 +16,7 @@ struct FArmorUpdateData
 {
 	GENERATED_BODY()
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	int32 CurrentShieldMultiplier;
+	int32 CurrentShieldMultiplier = 0;
 };
 
 UCLASS()

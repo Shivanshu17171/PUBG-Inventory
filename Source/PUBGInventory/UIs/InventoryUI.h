@@ -9,6 +9,8 @@
 class UArmorPanelWidget;
 class UBagItemPanelWidget;
 class UWeaponPanelWidget;
+class UNearbyItemsPanelWidget;
+class UBorder;
 
 /**
  * 
@@ -23,8 +25,18 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Inventory")
 	class UInventoryComponent* InventoryComponent = nullptr;
 
+	/** Closes open popups (the bag item menu). Called when the inventory is hidden. */
+	UFUNCTION(BlueprintCallable, Category = "Inventory UI")
+	void CloseMenus();
+
 protected:
 	virtual void NativeConstruct() override;
+
+	/** Dims the game behind the inventory (runs in the designer too) */
+	virtual void NativePreConstruct() override;
+
+	/** A click anywhere on the inventory screen that nothing else handled closes the open menus */
+	virtual FReply NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
 
 	/** Panels in the layout (names must match in the Widget Blueprint) */
 	UPROPERTY(meta = (BindWidget))
@@ -35,5 +47,13 @@ protected:
 
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UWeaponPanelWidget> WeaponPanel;
+
+	/** Optional: items on the ground around the player; click one to pick it up */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UNearbyItemsPanelWidget> NearbyItemsPanel;
+
+	/** Optional: full-screen Border behind the panels, tinted with the theme's Screen Dim Color */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UBorder> ScreenBackground;
 
 };

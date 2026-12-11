@@ -10,6 +10,7 @@
 #include "InputAction.h"
 #include "GameFramework/Pawn.h"
 #include "UIs/InventoryUI.h"
+#include "UIs/PlayerHUDWidget.h"
 #include "ActorComponents/InventoryComponent.h"
 #include "PUBGInventory.h"
 #include "Widgets/Input/SVirtualJoystick.h"
@@ -17,6 +18,19 @@
 void APUBGInventoryPlayerController::BeginPlay()
 {
 	Super::BeginPlay();
+
+	// HUD: nearby items and notifications
+	if (IsLocalPlayerController() && HUDWidgetClass)
+	{
+		HUDWidget = CreateWidget<UPlayerHUDWidget>(this, HUDWidgetClass);
+		if (HUDWidget)
+		{
+			// Above the inventory screen (so notifications stay visible while it is open), below the bag item menu.
+			// The HUD is not hit-testable, so it never blocks clicks on the inventory.
+			HUDWidget->AddToViewport(50);
+			InitHUDForPawn(GetPawn());
+		}
+	}
 
 	// only spawn touch controls on local player controllers
 	if (SVirtualJoystick::ShouldDisplayTouchInterface() && IsLocalPlayerController())
@@ -74,6 +88,16 @@ void APUBGInventoryPlayerController::SetupInputComponent()
 			{
 				UE_LOG(LogPUBGInventory, Warning, TEXT("Toggle Inventory Action is not set on %s"), *GetName());
 			}
+
+			// Pickup (F)
+			if (PickupAction)
+			{
+				EnhancedInput->BindAction(PickupAction, ETriggerEvent::Started, this, &APUBGInventoryPlayerController::PickupClosestItem);
+			}
+			else
+			{
+				UE_LOG(LogPUBGInventory, Warning, TEXT("Pickup Action is not set on %s"), *GetName());
+			}
 		}
 	}
 }
@@ -119,6 +143,7 @@ void APUBGInventoryPlayerController::OpenInventory()
 	}
 
 	InventoryUI->SetVisibility(ESlateVisibility::Visible);
+	if (HUDWidget) HUDWidget->SetInventoryOpen(true);
 
 	// Show the cursor and pause camera look, but keep keyboard input in the game so Tab closes it again
 	FInputModeGameAndUI InputMode;
@@ -133,10 +158,37 @@ void APUBGInventoryPlayerController::CloseInventory()
 {
 	if (InventoryUI)
 	{
+		InventoryUI->CloseMenus();
 		InventoryUI->SetVisibility(ESlateVisibility::Collapsed);
 	}
 
+	if (HUDWidget) HUDWidget->SetInventoryOpen(false);
 	SetInputMode(FInputModeGameOnly());
 	SetShowMouseCursor(false);
 	ResetIgnoreLookInput();
+}
+
+void APUBGInventoryPlayerController::OnPossess(APawn* InPawn)
+{
+	Super::OnPossess(InPawn);
+	InitHUDForPawn(InPawn);
+}
+
+void APUBGInventoryPlayerController::InitHUDForPawn(APawn* InPawn)
+{
+	if (HUDWidget && InPawn)
+	{
+		HUDWidget->InitHUD(InPawn->FindComponentByClass<UInventoryComponent>());
+	}
+}
+
+void APUBGInventoryPlayerController::PickupClosestItem()
+{
+	if (APawn* ControlledPawn = GetPawn())
+	{
+		if (UInventoryComponent* Inventory = ControlledPawn->FindComponentByClass<UInventoryComponent>())
+		{
+			Inventory->PickupClosestItem();
+		}
+	}
 }

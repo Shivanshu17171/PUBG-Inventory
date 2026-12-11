@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Blueprint/UserWidget.h"
+#include "UIs/InventoryPanelWidget.h"
 #include "ActorComponents/InventoryComponent.h"
 #include "WeaponPanelWidget.generated.h"
 
@@ -15,7 +15,7 @@ class ABaseWeapon;
  * Blueprint layout must contain "PrimarySlot", "SecondarySlot", "PistolSlot" and "MeleeSlot" (WeaponSlotWidget).
  */
 UCLASS(Abstract)
-class PUBGINVENTORY_API UWeaponPanelWidget : public UUserWidget
+class PUBGINVENTORY_API UWeaponPanelWidget : public UInventoryPanelWidget
 {
 	GENERATED_BODY()
 
@@ -25,7 +25,12 @@ public:
 	void InitPanel(UInventoryComponent* InInventoryComponent);
 
 protected:
+	virtual FText GetDefaultTitle() const override { return INVTEXT("Weapons"); }
+
 	virtual void NativeDestruct() override;
+
+	/** Names the slots ("1  Primary"...) in their optional "SlotLabel" */
+	virtual void NativePreConstruct() override;
 
 	UPROPERTY(BlueprintReadOnly, Category = "Inventory UI")
 	TObjectPtr<UInventoryComponent> InventoryComponent;

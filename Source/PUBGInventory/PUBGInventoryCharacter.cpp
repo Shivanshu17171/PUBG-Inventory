@@ -52,6 +52,7 @@ APUBGInventoryCharacter::APUBGInventoryCharacter()
 	// are set in the derived blueprint asset named ThirdPersonCharacter (to avoid direct content references in C++)
 
 	GetCapsuleComponent()->OnComponentBeginOverlap.AddDynamic(this, &APUBGInventoryCharacter::OnBeginOverlap);
+	GetCapsuleComponent()->OnComponentEndOverlap.AddDynamic(this, &APUBGInventoryCharacter::OnEndOverlap);
 
 
 	InventoryComponent = CreateDefaultSubobject<UInventoryComponent>(TEXT("InventoryComponent"));
@@ -148,3 +149,10 @@ void APUBGInventoryCharacter::OnBeginOverlap(UPrimitiveComponent* OverlappedComp
 	}
 }
 
+void APUBGInventoryCharacter::OnEndOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex)
+{
+	if (OtherActor && OtherActor->Implements<UInventoryItemInterface>())
+	{
+		OnItemEndOverlap.Broadcast(OtherActor);
+	}
+}
