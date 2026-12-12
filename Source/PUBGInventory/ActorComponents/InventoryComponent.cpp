@@ -1219,3 +1219,38 @@ void UInventoryComponent::StopUseSound()
 	if (IsValid(UseSoundComponent)) UseSoundComponent->Stop();
 	UseSoundComponent = nullptr;
 }
+
+bool UInventoryComponent::DropEquippedItem(AItemDefinition* Item)
+{
+	if (!IsValid(Item)) return false;
+
+	// The bag has its own rule (must be empty) and plays its own sounds
+	if (Item == EquippedBag) return DropBag(EquippedBag, false);
+
+	if (Item == EquippedHelmet)
+	{
+		DropHelmet(EquippedHelmet);
+	}
+	else if (Item == EquippedVest)
+	{
+		DropVest(EquippedVest);
+	}
+	else
+	{
+		bool bFound = false;
+		for (const EWeaponSlot WeaponSlot : { EWeaponSlot::Primary, EWeaponSlot::Secondary, EWeaponSlot::Pistol, EWeaponSlot::Melee })
+		{
+			if (GetWeaponInSlot(WeaponSlot) == Item)
+			{
+				DropWeapon(WeaponSlot);
+				bFound = true;
+				break;
+			}
+		}
+		if (!bFound) return false;
+	}
+
+	PlayInventorySound(EInventorySound::Drop);
+	RefreshNearbyItems();
+	return true;
+}

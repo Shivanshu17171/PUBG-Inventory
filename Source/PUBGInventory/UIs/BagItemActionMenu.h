@@ -35,6 +35,9 @@ public:
 	/** Shows the menu's actions for this slot */
 	void OpenForSlot(UInventoryComponent* InInventoryComponent, const FInventoryItem& BagSlot);
 
+	/** Opens with only "Drop", which calls DropAction (equipment: helmet, vest, bag, weapons) */
+	void OpenForDropAction(FSimpleDelegate DropAction);
+
 	/** Opens straight on the amount slider to drop part of this stack (used when a stack is dragged out of the bag) */
 	void OpenDropAmountForSlot(UInventoryComponent* InInventoryComponent, const FInventoryItem& BagSlot);
 
@@ -122,4 +125,7 @@ private:
 
 	/** Bag slot the menu is open for (INDEX_NONE when closed) */
 	int32 SlotId = INDEX_NONE;
+
+	/** Set when the menu is open for an equipment slot instead of a bag slot */
+	FSimpleDelegate EquipmentDropAction;
 };

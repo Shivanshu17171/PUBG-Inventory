@@ -80,6 +80,9 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UWidget> InteractPrompt;
 
+	/** Makes the prompt box size itself to the text (no clipping or overflow for long item names) */
+	void FitPromptToText();
+
 	/** Size of the crosshair dot when the theme draws it */
 	UPROPERTY(EditAnywhere, Category = "Inventory UI", meta = (ClampMin = "1"))
 	float CrosshairSize = 6.f;

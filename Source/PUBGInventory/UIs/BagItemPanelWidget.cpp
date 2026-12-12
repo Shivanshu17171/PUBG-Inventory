@@ -3,6 +3,7 @@
 
 #include "UIs/BagItemPanelWidget.h"
 #include "UIs/BagItemSlotWidget.h"
+#include "UIs/InventorySlotWidget.h"
 #include "ActorComponents/InventoryComponent.h"
 #include "UIs/BagItemActionMenu.h"
 #include "Components/PanelWidget.h"
@@ -233,4 +234,23 @@ void UBagItemPanelWidget::HandleRowDroppedOutside(UBagItemSlotWidget* Row)
 	// Dragging drops the whole slot (a stack too); to drop part of a stack use right-click > Drop and the slider
 	CloseActionMenu();
 	InventoryComponent->DropItemFromBag(BagSlot.SlotId, BagSlot.Count);
+}
+
+void UBagItemPanelWidget::OpenDropMenuForSlot(UInventorySlotWidget* SlotWidget)
+{
+	if (!SlotWidget || !SlotWidget->CanDropFromSlot() || !EnsureActionMenu()) return;
+
+	TWeakObjectPtr<UInventorySlotWidget> WeakSlot = SlotWidget;
+	ActionMenu->OpenForDropAction(FSimpleDelegate::CreateWeakLambda(SlotWidget, [WeakSlot]()
+	{
+		if (WeakSlot.IsValid()) WeakSlot->OnDropRequested.ExecuteIfBound();
+	}));
+
+	// Under the slot, lined up with its left edge, at least 140 wide so the button label fits
+	const FGeometry& SlotGeometry = SlotWidget->GetCachedGeometry();
+	const FVector2D SlotBottomLeft = SlotGeometry.LocalToAbsolute(FVector2D(0.f, SlotGeometry.GetLocalSize().Y));
+	FVector2D PixelPosition, ViewportPosition;
+	USlateBlueprintLibrary::AbsoluteToViewport(this, SlotBottomLeft, PixelPosition, ViewportPosition);
+	ActionMenu->SetMenuWidth(FMath::Max(140.f, SlotGeometry.GetLocalSize().X));
+	ActionMenu->SetPositionInViewport(ViewportPosition, false);
 }

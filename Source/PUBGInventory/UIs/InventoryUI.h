@@ -11,6 +11,7 @@ class UBagItemPanelWidget;
 class UWeaponPanelWidget;
 class UNearbyItemsPanelWidget;
 class UBorder;
+class UInventorySlotWidget;
 
 /**
  * 
@@ -29,6 +30,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Inventory UI")
 	void CloseMenus();
 
+	/** Opens the item menu (with only "Drop") under an equipment slot: helmet, vest, bag or a weapon */
+	void OpenDropMenuForSlot(UInventorySlotWidget* SlotWidget);
+
 protected:
 	virtual void NativeConstruct() override;
 
@@ -38,7 +42,10 @@ protected:
 	/** A click anywhere on the inventory screen that nothing else handled closes the open menus */
 	virtual FReply NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
 
-	/** A bag row dragged out of the bag and let go anywhere else on the screen drops it (stacks ask how many) */
+	/**
+	 * Drag and drop on the inventory screen: a bag row let go outside the bag drops the whole slot;
+	 * an equipment slot (helmet, vest, bag, weapon) let go outside its panel drops that item.
+	 */
 	virtual bool NativeOnDrop(const FGeometry& InGeometry, const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation) override;
 
 	/** Panels in the layout (names must match in the Widget Blueprint) */

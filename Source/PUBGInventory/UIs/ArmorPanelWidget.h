@@ -15,6 +15,7 @@ class ABag;
 /**
  * Shows the equipped helmet, vest and bag and keeps them up to date through the inventory events.
  * Blueprint layout must contain "HelmetSlot" and "VestSlot" (ArmorSlotWidget) and "BagSlot" (InventorySlotWidget).
+ * Each slot can be dropped: right-click > Drop, or drag it out of the panel (the bag only when it is empty).
  */
 UCLASS(Abstract)
 class PUBGINVENTORY_API UArmorPanelWidget : public UInventoryPanelWidget
@@ -30,6 +31,9 @@ protected:
 	virtual FText GetDefaultTitle() const override { return INVTEXT("Equipment"); }
 
 	virtual void NativeDestruct() override;
+
+	/** An equipment slot dragged and let go back on this panel: nothing happens */
+	virtual bool NativeOnDrop(const FGeometry& InGeometry, const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation) override;
 
 	UPROPERTY(BlueprintReadOnly, Category = "Inventory UI")
 	TObjectPtr<UInventoryComponent> InventoryComponent;

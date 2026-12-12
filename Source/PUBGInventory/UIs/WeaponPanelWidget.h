@@ -13,6 +13,7 @@ class ABaseWeapon;
 /**
  * Shows the four weapon slots and keeps them up to date through the inventory events.
  * Blueprint layout must contain "PrimarySlot", "SecondarySlot", "PistolSlot" and "MeleeSlot" (WeaponSlotWidget).
+ * Each weapon can be dropped: right-click > Drop, or drag it out of the panel.
  */
 UCLASS(Abstract)
 class PUBGINVENTORY_API UWeaponPanelWidget : public UInventoryPanelWidget
@@ -28,6 +29,9 @@ protected:
 	virtual FText GetDefaultTitle() const override { return INVTEXT("Weapons"); }
 
 	virtual void NativeDestruct() override;
+
+	/** An equipment slot dragged and let go back on this panel: nothing happens */
+	virtual bool NativeOnDrop(const FGeometry& InGeometry, const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation) override;
 
 	/** Names the slots ("1  Primary"...) in their optional "SlotLabel" */
 	virtual void NativePreConstruct() override;

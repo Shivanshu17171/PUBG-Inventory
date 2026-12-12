@@ -18,6 +18,8 @@ class UCoreItemData;
  * (Project Settings > PUBG Inventory UI): lighter with an item, darker when empty.
  * Hovering a slot that holds an item shows its details (name, description, effect, weight). The details box is
  * built in C++, so no layout change is needed.
+ * Equipment slots (helmet, vest, bag, weapons) can be dropped: the panel binds OnDropRequested, then a right-click
+ * opens the item menu with "Drop", and dragging the slot out of its panel drops it.
  */
 UCLASS(Abstract)
 class PUBGINVENTORY_API UInventorySlotWidget : public UUserWidget
@@ -33,11 +35,29 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Inventory UI")
 	virtual void ClearSlot();
 
+	/** Bound by the equipment panels: drops what this slot holds. Unbound (bag rows, nearby rows) = no drop from here. */
+	FSimpleDelegate OnDropRequested;
+
+	/** Turns on right-click "Drop" and drag-to-drop for this slot, calling DropAction */
+	void SetDropAction(FSimpleDelegate DropAction);
+
+	/** True if the slot shows an item that can be dropped from it */
+	bool CanDropFromSlot() const { return bHasItem && OnDropRequested.IsBound(); }
+
+	/** Puts the slot back to normal after a drag (it is faded while dragged) */
+	void EndSlotDrag();
+
+	/** Tag of the drag operation started from an equipment slot (Payload: the slot) */
+	static const FName EquipmentDragTag;
+
 protected:
 	/** Applies the theme (runs in the designer too) */
 	virtual void NativePreConstruct() override;
 	virtual void NativeOnMouseEnter(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
 	virtual void NativeOnMouseLeave(const FPointerEvent& InMouseEvent) override;
+	virtual FReply NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
+	virtual void NativeOnDragDetected(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent, UDragDropOperation*& OutOperation) override;
+	virtual void NativeOnDragCancelled(const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation) override;
 
 	/** Rows that react to the mouse (the bag list) return true to light up on hover */
 	virtual bool ShouldHighlightOnHover() const { return false; }
@@ -69,6 +89,9 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> DetailsStats;
+
+	/** Name shown on the drag visual */
+	FText SlotItemName;
 
 	bool bHasItem = false;
 	bool bHovered = false;

@@ -7,6 +7,7 @@
 #include "Items/Weapon/GunWeapon.h"
 #include "ItemData/GunData.h"
 #include "ItemData/AmmoData.h"
+#include "Blueprint/DragDropOperation.h"
 
 void UWeaponPanelWidget::InitPanel(UInventoryComponent* InInventoryComponent)
 {
@@ -17,6 +18,22 @@ void UWeaponPanelWidget::InitPanel(UInventoryComponent* InInventoryComponent)
 	{
 		InventoryComponent->OnWeaponChanged.AddDynamic(this, &UWeaponPanelWidget::HandleWeaponChanged);
 		InventoryComponent->OnBagItemChanged.AddDynamic(this, &UWeaponPanelWidget::HandleBagItemChanged);
+	}
+
+	// Drop from the inventory screen (right-click > Drop, or drag out of the panel)
+	if (InventoryComponent)
+	{
+		TWeakObjectPtr<UInventoryComponent> WeakInventory = InventoryComponent;
+		for (const EWeaponSlot WeaponSlot : { EWeaponSlot::Primary, EWeaponSlot::Secondary, EWeaponSlot::Pistol, EWeaponSlot::Melee })
+		{
+			if (UWeaponSlotWidget* SlotWidget = GetSlotWidget(WeaponSlot))
+			{
+				SlotWidget->SetDropAction(FSimpleDelegate::CreateWeakLambda(this, [WeakInventory, WeaponSlot]()
+				{
+					if (WeakInventory.IsValid()) WeakInventory->DropEquippedItem(WeakInventory->GetWeaponInSlot(WeaponSlot));
+				}));
+			}
+		}
 	}
 
 	// First fill: show what is already equipped (or empty slots if there is no inventory)
@@ -98,4 +115,14 @@ UWeaponSlotWidget* UWeaponPanelWidget::GetSlotWidget(EWeaponSlot WeaponSlot) con
 	case EWeaponSlot::Melee:     return MeleeSlot;
 	default:                     return nullptr;
 	}
+}
+
+bool UWeaponPanelWidget::NativeOnDrop(const FGeometry& InGeometry, const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation)
+{
+	if (InOperation && InOperation->Tag == UInventorySlotWidget::EquipmentDragTag.ToString())
+	{
+		if (UInventorySlotWidget* SlotWidget = Cast<UInventorySlotWidget>(InOperation->Payload)) SlotWidget->EndSlotDrag();
+		return true;
+	}
+	return Super::NativeOnDrop(InGeometry, InDragDropEvent, InOperation);
 }

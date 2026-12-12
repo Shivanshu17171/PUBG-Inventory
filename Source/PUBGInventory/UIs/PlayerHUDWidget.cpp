@@ -15,6 +15,8 @@
 #include "Components/Image.h"
 #include "Components/TextBlock.h"
 #include "Components/Border.h"
+#include "Components/BorderSlot.h"
+#include "Components/CanvasPanelSlot.h"
 #include "Brushes/SlateRoundedBoxBrush.h"
 #include "PUBGInventory.h"
 
@@ -49,6 +51,28 @@ void UPlayerHUDWidget::NativePreConstruct()
 
 	InventoryUIStyle::StyleText(InteractPromptText, EInventoryTextStyle::Body);
 	InventoryUIStyle::StylePanel(Cast<UBorder>(InteractPrompt));
+	FitPromptToText();
+}
+
+void UPlayerHUDWidget::FitPromptToText()
+{
+	// The prompt box grows with the text, so any item name fits ("Pick up Level 3 Military Vest x2")
+	if (InteractPromptText)
+	{
+		InteractPromptText->SetAutoWrapText(false);
+		if (UBorderSlot* TextSlot = Cast<UBorderSlot>(InteractPromptText->Slot))
+		{
+			TextSlot->SetHorizontalAlignment(HAlign_Fill);
+			TextSlot->SetVerticalAlignment(VAlign_Center);
+		}
+	}
+
+	// On a Canvas Panel, a fixed box size would clip long names: let the box take the size of its content
+	UWidget* PromptRoot = InteractPrompt ? InteractPrompt.Get() : static_cast<UWidget*>(InteractPromptText.Get());
+	if (UCanvasPanelSlot* CanvasSlot = PromptRoot ? Cast<UCanvasPanelSlot>(PromptRoot->Slot) : nullptr)
+	{
+		CanvasSlot->SetAutoSize(true);
+	}
 }
 
 void UPlayerHUDWidget::HandleTargetedItemChanged(AItemDefinition* TargetedItem)

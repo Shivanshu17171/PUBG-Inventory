@@ -10,6 +10,7 @@
 
 class UInventoryComponent;
 class UBagItemSlotWidget;
+class UInventorySlotWidget;
 class UPanelWidget;
 class UBagItemActionMenu;
 class UProgressBar;
@@ -39,6 +40,12 @@ public:
 	 * (every item of a stack). Right-click > Drop still offers the slider to drop part of a stack.
 	 */
 	void HandleRowDroppedOutside(UBagItemSlotWidget* Row);
+
+	/**
+	 * Opens the item menu with only "Drop" under an equipment slot (the bag panel owns the one menu of the screen).
+	 * "Drop" calls the slot's OnDropRequested.
+	 */
+	void OpenDropMenuForSlot(UInventorySlotWidget* SlotWidget);
 
 	/** Hides the right-click menu (e.g. when the inventory closes) */
 	UFUNCTION(BlueprintCallable, Category = "Inventory UI")

@@ -8,6 +8,7 @@
 #include "Items/Protection.h"
 #include "Items/Bag.h"
 #include "ItemData/PBagData.h"
+#include "Blueprint/DragDropOperation.h"
 
 void UArmorPanelWidget::InitPanel(UInventoryComponent* InInventoryComponent)
 {
@@ -25,6 +26,21 @@ void UArmorPanelWidget::InitPanel(UInventoryComponent* InInventoryComponent)
 	InventoryComponent->OnHelmetChanged.AddDynamic(this, &UArmorPanelWidget::HandleHelmetChanged);
 	InventoryComponent->OnVestChanged.AddDynamic(this, &UArmorPanelWidget::HandleVestChanged);
 	InventoryComponent->OnBagChanged.AddDynamic(this, &UArmorPanelWidget::HandleBagChanged);
+
+	// Drop from the inventory screen (right-click > Drop, or drag out of the panel)
+	TWeakObjectPtr<UInventoryComponent> WeakInventory = InventoryComponent;
+	HelmetSlot->SetDropAction(FSimpleDelegate::CreateWeakLambda(this, [WeakInventory]()
+	{
+		if (WeakInventory.IsValid()) WeakInventory->DropEquippedItem(WeakInventory->EquippedHelmet);
+	}));
+	VestSlot->SetDropAction(FSimpleDelegate::CreateWeakLambda(this, [WeakInventory]()
+	{
+		if (WeakInventory.IsValid()) WeakInventory->DropEquippedItem(WeakInventory->EquippedVest);
+	}));
+	BagSlot->SetDropAction(FSimpleDelegate::CreateWeakLambda(this, [WeakInventory]()
+	{
+		if (WeakInventory.IsValid()) WeakInventory->DropEquippedItem(WeakInventory->EquippedBag);
+	}));
 
 	// First fill: show what is already equipped
 	HandleHelmetChanged(InventoryComponent->EquippedHelmet);
@@ -60,4 +76,14 @@ void UArmorPanelWidget::HandleVestChanged(AProtection* NewArmor)
 void UArmorPanelWidget::HandleBagChanged(ABag* NewBag)
 {
 	BagSlot->SetItemData(IsValid(NewBag) ? NewBag->BagData : nullptr);
+}
+
+bool UArmorPanelWidget::NativeOnDrop(const FGeometry& InGeometry, const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation)
+{
+	if (InOperation && InOperation->Tag == UInventorySlotWidget::EquipmentDragTag.ToString())
+	{
+		if (UInventorySlotWidget* SlotWidget = Cast<UInventorySlotWidget>(InOperation->Payload)) SlotWidget->EndSlotDrag();
+		return true;
+	}
+	return Super::NativeOnDrop(InGeometry, InDragDropEvent, InOperation);
 }

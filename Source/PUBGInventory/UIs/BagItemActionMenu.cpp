@@ -37,9 +37,20 @@ void UBagItemActionMenu::OpenForSlot(UInventoryComponent* InInventoryComponent, 
 
 	InventoryComponent = InInventoryComponent;
 	SlotId = BagSlot.SlotId;
+	EquipmentDropAction.Unbind();
 
 	// The item's data decides if it can be used; every bag item can be dropped
 	UseButton->SetVisibility(BagSlot.ItemData->CanBeUsed() ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	ShowAmountPanel(false);
+	SetVisibility(ESlateVisibility::Visible);
+}
+
+void UBagItemActionMenu::OpenForDropAction(FSimpleDelegate DropAction)
+{
+	SlotId = INDEX_NONE;
+	EquipmentDropAction = DropAction;
+
+	UseButton->SetVisibility(ESlateVisibility::Collapsed);
 	ShowAmountPanel(false);
 	SetVisibility(ESlateVisibility::Visible);
 }
@@ -66,6 +77,7 @@ void UBagItemActionMenu::RefreshSlot(const FInventoryItem& BagSlot)
 void UBagItemActionMenu::CloseMenu()
 {
 	SlotId = INDEX_NONE;
+	EquipmentDropAction.Unbind();
 	SetVisibility(ESlateVisibility::Collapsed);
 }
 
@@ -77,6 +89,15 @@ void UBagItemActionMenu::HandleUseClicked()
 
 void UBagItemActionMenu::HandleDropClicked()
 {
+	// Equipment slot: drop it at once
+	if (EquipmentDropAction.IsBound())
+	{
+		const FSimpleDelegate DropAction = EquipmentDropAction;
+		CloseMenu();
+		DropAction.ExecuteIfBound();
+		return;
+	}
+
 	FInventoryItem BagSlot;
 	if (!InventoryComponent || !InventoryComponent->GetBagSlot(SlotId, BagSlot))
 	{

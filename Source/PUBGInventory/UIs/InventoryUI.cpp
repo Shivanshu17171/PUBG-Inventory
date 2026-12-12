@@ -62,5 +62,22 @@ bool UInventoryUI::NativeOnDrop(const FGeometry& InGeometry, const FDragDropEven
 		}
 		return true;
 	}
+
+	// Equipment: drops on its own panel are handled (ignored) there, so this is outside it
+	if (InOperation && InOperation->Tag == UInventorySlotWidget::EquipmentDragTag.ToString())
+	{
+		if (UInventorySlotWidget* SlotWidget = Cast<UInventorySlotWidget>(InOperation->Payload))
+		{
+			SlotWidget->EndSlotDrag();
+			CloseMenus();
+			SlotWidget->OnDropRequested.ExecuteIfBound();
+		}
+		return true;
+	}
 	return Super::NativeOnDrop(InGeometry, InDragDropEvent, InOperation);
+}
+
+void UInventoryUI::OpenDropMenuForSlot(UInventorySlotWidget* SlotWidget)
+{
+	if (BagItemPanel && SlotWidget) BagItemPanel->OpenDropMenuForSlot(SlotWidget);
 }

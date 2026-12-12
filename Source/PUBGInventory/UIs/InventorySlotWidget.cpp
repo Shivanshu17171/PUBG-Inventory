@@ -11,6 +11,12 @@
 #include "Components/VerticalBoxSlot.h"
 #include "Blueprint/WidgetTree.h"
 #include "ItemData/CoreItemData.h"
+#include "UIs/InventoryUI.h"
+#include "Blueprint/WidgetBlueprintLibrary.h"
+#include "Blueprint/DragDropOperation.h"
+#include "InputCoreTypes.h"
+
+const FName UInventorySlotWidget::EquipmentDragTag(TEXT("EquipmentItem"));
 
 void UInventorySlotWidget::SetItemData(const UCoreItemData* ItemData)
 {
@@ -24,6 +30,7 @@ void UInventorySlotWidget::SetItemData(const UCoreItemData* ItemData)
 	ItemImage->SetVisibility(ESlateVisibility::HitTestInvisible);
 
 	bHasItem = true;
+	SlotItemName = ItemData->ItemName;
 	RefreshSlotBackground();
 	SetDetails(ItemData);
 }
@@ -138,4 +145,75 @@ void UInventorySlotWidget::BuildDetailsTooltip()
 	UVerticalBoxSlot* StatsSlot = Box->AddChildToVerticalBox(DetailsStats);
 	if (DescriptionSlot) DescriptionSlot->SetPadding(FMargin(0.f, 4.f, 0.f, 0.f));
 	if (StatsSlot) StatsSlot->SetPadding(FMargin(0.f, 6.f, 0.f, 0.f));
+}
+
+void UInventorySlotWidget::SetDropAction(FSimpleDelegate DropAction)
+{
+	OnDropRequested = DropAction;
+
+	// Needs to be hit-testable itself to get right-clicks and drags (the icon is not)
+	if (OnDropRequested.IsBound()) SetVisibility(ESlateVisibility::Visible);
+}
+
+FReply UInventorySlotWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
+{
+	if (CanDropFromSlot())
+	{
+		// Right-click: the item menu with "Drop" (opened by the inventory screen, which owns the menu)
+		if (InMouseEvent.GetEffectingButton() == EKeys::RightMouseButton)
+		{
+			if (UInventoryUI* InventoryScreen = GetTypedOuter<UInventoryUI>())
+			{
+				InventoryScreen->OpenDropMenuForSlot(this);
+				return FReply::Handled();
+			}
+		}
+
+		// Left press: watch for a drag out of the panel
+		if (InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton)
+		{
+			return UWidgetBlueprintLibrary::DetectDragIfPressed(InMouseEvent, this, EKeys::LeftMouseButton).NativeReply;
+		}
+	}
+	return Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
+}
+
+void UInventorySlotWidget::NativeOnDragDetected(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent, UDragDropOperation*& OutOperation)
+{
+	Super::NativeOnDragDetected(InGeometry, InMouseEvent, OutOperation);
+	if (!CanDropFromSlot()) return;
+
+	UDragDropOperation* Operation = NewObject<UDragDropOperation>(this);
+	Operation->Tag = EquipmentDragTag.ToString();
+	Operation->Payload = this;
+	Operation->Pivot = EDragPivot::MouseDown;
+
+	// Drag visual: a small panel with the item name
+	if (WidgetTree)
+	{
+		UBorder* Visual = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
+		InventoryUIStyle::StylePanel(Visual);
+		if (!InventoryUIStyle::IsEnabled()) Visual->SetBrushColor(FLinearColor(0.f, 0.f, 0.f, 0.8f));
+		Visual->SetPadding(FMargin(10.f, 6.f));
+
+		UTextBlock* Label = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+		Label->SetText(SlotItemName);
+		InventoryUIStyle::StyleText(Label, EInventoryTextStyle::Accent);
+		Visual->SetContent(Label);
+		Operation->DefaultDragVisual = Visual;
+	}
+
+	SetRenderOpacity(0.4f);
+	OutOperation = Operation;
+}
+
+void UInventorySlotWidget::NativeOnDragCancelled(const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation)
+{
+	Super::NativeOnDragCancelled(InDragDropEvent, InOperation);
+	EndSlotDrag();
+}
+
+void UInventorySlotWidget::EndSlotDrag()
+{
+	SetRenderOpacity(1.f);
 }

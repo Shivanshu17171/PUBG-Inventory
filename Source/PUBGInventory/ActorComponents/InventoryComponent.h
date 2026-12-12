@@ -161,6 +161,13 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Inventory|Bag")
 	bool DropBag(ABag* BagItem, bool bIsSwap = false);
 
+	/**
+	 * Drops an equipped item the player chose to drop (from the inventory screen): the helmet, the vest, the bag
+	 * (only when empty) or a weapon in any slot. Plays the drop sound. False if the item is not equipped or can't drop.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Inventory|Equipment")
+	bool DropEquippedItem(AItemDefinition* Item);
+
 	
 	// Armor Functions
 	UFUNCTION()
