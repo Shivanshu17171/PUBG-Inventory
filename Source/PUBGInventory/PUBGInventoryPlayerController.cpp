@@ -102,6 +102,25 @@ void APUBGInventoryPlayerController::SetupInputComponent()
 			{
 				UE_LOG(LogPUBGInventory, Warning, TEXT("Pickup Action is not set on %s"), *GetName());
 			}
+
+			// Throw (G)
+			if (ThrowAction)
+			{
+				EnhancedInput->BindAction(ThrowAction, ETriggerEvent::Started, this, &APUBGInventoryPlayerController::ThrowItem);
+			}
+			else
+			{
+				UE_LOG(LogPUBGInventory, Warning, TEXT("Throw Action is not set on %s (map G to throw)"), *GetName());
+			}
+
+			// Quick use (4 use heal, 5 next heal, 6 next throwable)
+			if (UseHealAction) EnhancedInput->BindAction(UseHealAction, ETriggerEvent::Started, this, &APUBGInventoryPlayerController::UseQuickHeal);
+			if (NextHealAction) EnhancedInput->BindAction(NextHealAction, ETriggerEvent::Started, this, &APUBGInventoryPlayerController::NextQuickHeal);
+			if (NextThrowableAction) EnhancedInput->BindAction(NextThrowableAction, ETriggerEvent::Started, this, &APUBGInventoryPlayerController::NextThrowable);
+			if (!UseHealAction || !NextHealAction || !NextThrowableAction)
+			{
+				UE_LOG(LogPUBGInventory, Warning, TEXT("Quick use actions are not all set on %s (run Scripts/setup_quick_use.py)"), *GetName());
+			}
 		}
 	}
 }
@@ -207,6 +226,53 @@ void APUBGInventoryPlayerController::PUBGDamage(float Amount)
 		Health->ApplyDamage(Amount > 0.f ? Amount : 20.f);
 		LogHealth(Health, TEXT("Damage"));
 	}
+}
+
+void APUBGInventoryPlayerController::PUBGHeadshot(float Amount)
+{
+	if (UHealthComponent* Health = GetPawn() ? GetPawn()->FindComponentByClass<UHealthComponent>() : nullptr)
+	{
+		Health->ApplyDamage(Amount > 0.f ? Amount : 40.f, EPUBGDamageType::Head);
+		LogHealth(Health, TEXT("Headshot"));
+	}
+}
+
+void APUBGInventoryPlayerController::PUBGThrow()
+{
+	ThrowItem();
+}
+
+void APUBGInventoryPlayerController::ThrowItem()
+{
+	if (IsInventoryOpen()) return;
+	if (APawn* ControlledPawn = GetPawn())
+	{
+		if (UInventoryComponent* Inventory = ControlledPawn->FindComponentByClass<UInventoryComponent>())
+		{
+			Inventory->ThrowReadyThrowable();
+		}
+	}
+}
+
+UInventoryComponent* APUBGInventoryPlayerController::GetInventory() const
+{
+	const APawn* ControlledPawn = GetPawn();
+	return ControlledPawn ? ControlledPawn->FindComponentByClass<UInventoryComponent>() : nullptr;
+}
+
+void APUBGInventoryPlayerController::UseQuickHeal()
+{
+	if (UInventoryComponent* Inventory = GetInventory()) Inventory->UseQuickHeal();
+}
+
+void APUBGInventoryPlayerController::NextQuickHeal()
+{
+	if (UInventoryComponent* Inventory = GetInventory()) Inventory->CycleQuickHeal(1);
+}
+
+void APUBGInventoryPlayerController::NextThrowable()
+{
+	if (UInventoryComponent* Inventory = GetInventory()) Inventory->CycleReadyThrowable(1);
 }
 
 void APUBGInventoryPlayerController::PUBGHeal(float Amount, float Cap)

@@ -8,10 +8,14 @@
 #include "ItemData/PProtectionItemData.h"
 #include "Items/Consumable.h"
 #include "ItemData/ConsumableData.h"
+#include "ItemData/PInstantHealData.h"
+#include "ItemData/PSlowHealData.h"
 #include "Items/Ammo.h"
 #include "ItemData/AmmoData.h"
 #include "Items/Throwable.h"
 #include "ItemData/ThrowableData.h"
+#include "Items/ThrownProjectile.h"
+#include "ItemData/PProtectionItemData.h"
 #include "Items/Weapon/BaseWeapon.h"
 #include "Items/Weapon/GunWeapon.h"
 #include "ActorComponents/InventoryComponent.h"
@@ -997,6 +1001,13 @@ bool UInventoryComponent::UseItemFromBag(int32 SlotId)
 {
 	const int32 SlotIndex = FindBagSlotIndex(SlotId);
 	if (SlotIndex == INDEX_NONE) return false;
+
+	// "Use" on a throwable makes it the one G throws
+	if (UThrowableData* Throwable = Cast<UThrowableData>(ItemArray[SlotIndex].ItemData))
+	{
+		SetReadyThrowable(Throwable);
+		return true;
+	}
 	return StartItemUse(ItemArray[SlotIndex].ItemData);
 }
 
@@ -1253,4 +1264,222 @@ bool UInventoryComponent::DropEquippedItem(AItemDefinition* Item)
 	PlayInventorySound(EInventorySound::Drop);
 	RefreshNearbyItems();
 	return true;
+}
+
+void UInventoryComponent::SetReadyThrowable(UThrowableData* ThrowableData)
+{
+	if (!IsValid(ThrowableData) || GetItemCountInBag(ThrowableData) <= 0) return;
+	ReadyThrowable = ThrowableData;
+	PrintInventoryMessage(FString::Printf(TEXT("%s ready: press G to throw"), *ThrowableData->ItemName.ToString()), FColor::Green);
+	OnQuickSlotsChanged.Broadcast();
+}
+
+UThrowableData* UInventoryComponent::GetReadyThrowable() const
+{
+	if (IsValid(ReadyThrowable) && GetItemCountInBag(ReadyThrowable) > 0) return ReadyThrowable;
+
+	for (const FInventoryItem& BagSlot : ItemArray)
+	{
+		if (UThrowableData* Throwable = Cast<UThrowableData>(BagSlot.ItemData)) return Throwable;
+	}
+	return nullptr;
+}
+
+bool UInventoryComponent::ThrowReadyThrowable()
+{
+	UThrowableData* Throwable = GetReadyThrowable();
+	if (!Throwable)
+	{
+		PrintInventoryMessage(TEXT("No throwables in the bag"), FColor::Yellow);
+		PlayInventorySound(EInventorySound::Error);
+		return false;
+	}
+
+	const UHealthComponent* Health = GetOwner() ? GetOwner()->FindComponentByClass<UHealthComponent>() : nullptr;
+	if (Health && Health->IsDead()) return false;
+	if (!IsValid(PUBGInventoryCharacter)) return false;
+
+	// Throwing stops a heal in progress
+	if (IsUsingItem()) CancelItemUse();
+
+	// Aim where the camera looks, a little upward so it arcs
+	FVector ViewLocation;
+	FRotator ViewRotation;
+	if (AController* Controller = PUBGInventoryCharacter->GetController())
+	{
+		Controller->GetPlayerViewPoint(ViewLocation, ViewRotation);
+	}
+	else
+	{
+		ViewRotation = PUBGInventoryCharacter->GetActorRotation();
+	}
+	ViewRotation.Pitch = FMath::Clamp(ViewRotation.Pitch + ThrowUpAngle, -80.f, 80.f);
+	const FVector Direction = ViewRotation.Vector();
+
+	// From in front of the chest, so it clears the character
+	const FVector SpawnLocation = PUBGInventoryCharacter->GetActorLocation()
+		+ PUBGInventoryCharacter->GetActorForwardVector() * 40.f + FVector(0.f, 0.f, 50.f);
+
+	TSubclassOf<AThrownProjectile> ThrownClass = Throwable->ThrownClass
+		? Throwable->ThrownClass : AThrownProjectile::GetDefaultClassFor(Throwable->ThrowableType);
+
+	const FTransform SpawnTransform(ViewRotation, SpawnLocation);
+	AThrownProjectile* Thrown = GetWorld()->SpawnActorDeferred<AThrownProjectile>(ThrownClass, SpawnTransform, GetOwner(),
+		PUBGInventoryCharacter, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	if (!Thrown) return false;
+
+	Thrown->InitThrow(Throwable, Direction * Throwable->GetThrowSpeed() + PUBGInventoryCharacter->GetVelocity());
+	Thrown->FinishSpawning(SpawnTransform);
+
+	RemoveItemFromBag(Throwable, 1);
+	PrintInventoryMessage(FString::Printf(TEXT("Threw: %s (%d left)"), *Throwable->ItemName.ToString(), GetItemCountInBag(Throwable)), FColor::Cyan);
+	return true;
+}
+
+float UInventoryComponent::AbsorbDamage(float Amount, EPUBGDamageType DamageType)
+{
+	AProtection* Armor = nullptr;
+	switch (DamageType)
+	{
+	case EPUBGDamageType::Body:
+	case EPUBGDamageType::Explosion: Armor = EquippedVest; break;
+	case EPUBGDamageType::Head:      Armor = EquippedHelmet; break;
+	default:                         return Amount; // fire: no armor helps
+	}
+
+	if (!IsValid(Armor) || !IsValid(Armor->ArmorData)) return Amount;
+	int32& Durability = Armor->ArmorUpdateData.CurrentShieldMultiplier;
+	if (Durability <= 0) return Amount; // broken
+
+	const float Absorbed = Amount * Armor->ArmorData->GetDamageReduction();
+
+	// Durability goes down by the hit's damage (PUBG style); at 0 the armor is broken
+	const int32 OldDurability = Durability;
+	Durability = FMath::Max(0, Durability - FMath::CeilToInt32(Amount));
+	if (Durability == 0 && OldDurability > 0)
+	{
+		PrintInventoryMessage(FString::Printf(TEXT("%s is broken"), *GetItemDisplayName(Armor)), FColor::Red);
+	}
+
+	// The armor slot shows durability: refresh it
+	if (Armor == EquippedVest) OnVestChanged.Broadcast(EquippedVest);
+	else OnHelmetChanged.Broadcast(EquippedHelmet);
+
+	return Amount - Absorbed;
+}
+
+// ---------------------------------------------------------------- Quick use
+
+TArray<UThrowableData*> UInventoryComponent::GetThrowablesInBag() const
+{
+	TArray<UThrowableData*> Result;
+	for (const FInventoryItem& BagSlot : ItemArray)
+	{
+		if (UThrowableData* Throwable = Cast<UThrowableData>(BagSlot.ItemData))
+		{
+			if (BagSlot.Count > 0) Result.AddUnique(Throwable);
+		}
+	}
+	return Result;
+}
+
+void UInventoryComponent::CycleReadyThrowable(int32 Direction)
+{
+	const TArray<UThrowableData*> Throwables = GetThrowablesInBag();
+	if (Throwables.Num() == 0)
+	{
+		PrintInventoryMessage(TEXT("No throwables in the bag"), FColor::Yellow);
+		PlayInventorySound(EInventorySound::Error);
+		return;
+	}
+
+	const int32 Current = Throwables.IndexOfByKey(GetReadyThrowable());
+	const int32 Step = Direction < 0 ? -1 : 1;
+	const int32 Next = Current == INDEX_NONE ? 0 : (Current + Step + Throwables.Num()) % Throwables.Num();
+	SetReadyThrowable(Throwables[Next]);
+}
+
+namespace
+{
+	/** Heals before boosts; inside each group, the smaller one first */
+	float HealSortKey(const UConsumableData* Data)
+	{
+		if (const UPInstantHealData* Heal = Cast<UPInstantHealData>(Data)) return Heal->TotalHeal;
+		if (const UPSlowHealData* Boost = Cast<UPSlowHealData>(Data)) return 1000.f + Boost->BoostAmount;
+		return 2000.f;
+	}
+}
+
+TArray<UConsumableData*> UInventoryComponent::GetHealsInBag() const
+{
+	TArray<UConsumableData*> Result;
+	for (const FInventoryItem& BagSlot : ItemArray)
+	{
+		if (UConsumableData* Consumable = Cast<UConsumableData>(BagSlot.ItemData))
+		{
+			if (BagSlot.Count > 0) Result.AddUnique(Consumable);
+		}
+	}
+	Result.Sort([](const UConsumableData& A, const UConsumableData& B) { return HealSortKey(&A) < HealSortKey(&B); });
+	return Result;
+}
+
+UConsumableData* UInventoryComponent::GetQuickHeal() const
+{
+	if (IsValid(QuickHeal) && GetItemCountInBag(QuickHeal) > 0) return QuickHeal;
+
+	const TArray<UConsumableData*> Heals = GetHealsInBag();
+	if (Heals.Num() == 0) return nullptr;
+
+	const UHealthComponent* Health = GetOwner() ? GetOwner()->FindComponentByClass<UHealthComponent>() : nullptr;
+	if (!Health) return Heals[0];
+
+	// Instant heals that can be used now: the smallest one that reaches its cap, else the biggest
+	UConsumableData* Biggest = nullptr;
+	for (UConsumableData* Data : Heals)
+	{
+		const UPInstantHealData* Heal = Cast<UPInstantHealData>(Data);
+		if (!Heal) continue;
+		const float Cap = FMath::Min(Heal->HealthCap, Health->GetMaxHealth());
+		if (Health->GetHealth() >= Cap) continue;
+		if (Health->GetHealth() + Heal->TotalHeal >= Cap) return Data;
+		Biggest = Data;
+	}
+	if (Biggest) return Biggest;
+
+	// No heal helps: the first boost that is not wasted
+	for (UConsumableData* Data : Heals)
+	{
+		if (Cast<UPSlowHealData>(Data) && Health->GetBoost() < Health->GetMaxBoost()) return Data;
+	}
+	return Heals[0];
+}
+
+void UInventoryComponent::CycleQuickHeal(int32 Direction)
+{
+	const TArray<UConsumableData*> Heals = GetHealsInBag();
+	if (Heals.Num() == 0)
+	{
+		PrintInventoryMessage(TEXT("No heals in the bag"), FColor::Yellow);
+		PlayInventorySound(EInventorySound::Error);
+		return;
+	}
+
+	const int32 Current = Heals.IndexOfByKey(GetQuickHeal());
+	const int32 Step = Direction < 0 ? -1 : 1;
+	const int32 Next = Current == INDEX_NONE ? 0 : (Current + Step + Heals.Num()) % Heals.Num();
+	QuickHeal = Heals[Next];
+	OnQuickSlotsChanged.Broadcast();
+}
+
+bool UInventoryComponent::UseQuickHeal()
+{
+	UConsumableData* Heal = GetQuickHeal();
+	if (!Heal)
+	{
+		PrintInventoryMessage(TEXT("No heals in the bag"), FColor::Yellow);
+		PlayInventorySound(EInventorySound::Error);
+		return false;
+	}
+	return StartItemUse(Heal);
 }

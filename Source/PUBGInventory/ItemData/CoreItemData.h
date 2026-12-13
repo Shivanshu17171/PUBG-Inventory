@@ -27,13 +27,14 @@ public:
 	FText ItemDescription;
 
 	UPROPERTY(BlueprintReadWrite, EditAnywhere)
-	UTexture2D* ItemIcon;
+	UTexture2D* ItemIcon = nullptr;
 
 	UPROPERTY(BlueprintReadWrite, EditAnywhere)
-	bool bItemIsStackable;
+	bool bItemIsStackable = false;
 
+	/** Most per bag slot for stackable items (0 = no limit) */
 	UPROPERTY(BlueprintReadWrite, EditAnywhere)
-	int32 ItemStackSize;
+	int32 ItemStackSize = 0;
 
 
 
@@ -42,7 +43,7 @@ public:
 	float ItemWeight = 0.f;
 
 	UPROPERTY(BlueprintReadWrite, EditAnywhere)
-	UStaticMesh* ItemMesh;
+	UStaticMesh* ItemMesh = nullptr;
 
 	/** Actor class spawned in the world when this item is dropped from the inventory */
 	UPROPERTY(BlueprintReadWrite, EditAnywhere)

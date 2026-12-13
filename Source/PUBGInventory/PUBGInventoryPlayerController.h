@@ -46,6 +46,29 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "Input")
 	TObjectPtr<UInputAction> PickupAction;
 
+	/** Throws the ready throwable (frag, smoke, stun, molotov). Map it to G in an Input Mapping Context. */
+	UPROPERTY(EditAnywhere, Category = "Input")
+	TObjectPtr<UInputAction> ThrowAction;
+
+	/** Uses the quick heal shown on the HUD. Map it to 4. */
+	UPROPERTY(EditAnywhere, Category = "Input|Quick Use")
+	TObjectPtr<UInputAction> UseHealAction;
+
+	/** Picks the next heal for the quick heal slot. Map it to 5. */
+	UPROPERTY(EditAnywhere, Category = "Input|Quick Use")
+	TObjectPtr<UInputAction> NextHealAction;
+
+	/** Picks the next throwable for G. Map it to 6. */
+	UPROPERTY(EditAnywhere, Category = "Input|Quick Use")
+	TObjectPtr<UInputAction> NextThrowableAction;
+
+	void UseQuickHeal();
+	void NextQuickHeal();
+	void NextThrowable();
+
+	/** The controlled pawn's inventory, or null */
+	class UInventoryComponent* GetInventory() const;
+
 	/** Always-on HUD with the nearby items list and notifications (a Widget Blueprint whose parent is PlayerHUDWidget) */
 	UPROPERTY(EditAnywhere, Category = "Inventory UI")
 	TSubclassOf<UPlayerHUDWidget> HUDWidgetClass;
@@ -55,6 +78,9 @@ protected:
 
 	/** F key: picks up the item under the crosshair (nothing aimed at: nothing happens) */
 	void PickupClosestItem();
+
+	/** G key: throws the ready throwable (not while the inventory is open) */
+	void ThrowItem();
 
 	/** Gives the HUD the controlled pawn's inventory */
 	void InitHUDForPawn(APawn* InPawn);
@@ -87,9 +113,17 @@ public:
 
 	// Test console commands (press ~ in play): until there is real damage and item use
 
-	/** Takes health away, e.g. "PUBGDamage 30" */
+	/** Body hit, e.g. "PUBGDamage 30": the vest absorbs part of it */
 	UFUNCTION(Exec)
 	void PUBGDamage(float Amount = 20.f);
+
+	/** Head hit, e.g. "PUBGHeadshot 40": the helmet absorbs part of it */
+	UFUNCTION(Exec)
+	void PUBGHeadshot(float Amount = 40.f);
+
+	/** Throws the ready throwable, same as G */
+	UFUNCTION(Exec)
+	void PUBGThrow();
 
 	/** Heals, optionally up to a cap, e.g. "PUBGHeal 50 75" */
 	UFUNCTION(Exec)

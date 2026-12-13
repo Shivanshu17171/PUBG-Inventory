@@ -20,6 +20,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boost", meta = (ClampMin = "0"))
 	float BoostAmount = 40.f;
 
+	/** Starts as an energy drink: +40 boost in 4 s, weight 4, stacks without limit */
+	UPSlowHealData();
+
 	virtual void GetDetailLines(TArray<FText>& OutLines) const override;
 
 protected:

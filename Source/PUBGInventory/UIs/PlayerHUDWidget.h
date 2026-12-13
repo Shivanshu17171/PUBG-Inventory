@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "ActorComponents/InventoryComponent.h"
 #include "PlayerHUDWidget.generated.h"
 
 class UInventoryComponent;
@@ -16,6 +17,7 @@ class UCoreItemData;
 class AItemDefinition;
 class UImage;
 class UTextBlock;
+class UBorder;
 
 /**
  * Always-on HUD: the nearby items list and the pickup / drop notifications.
@@ -83,6 +85,23 @@ protected:
 	/** Makes the prompt box size itself to the text (no clipping or overflow for long item names) */
 	void FitPromptToText();
 
+	/**
+	 * Quick-use bar, bottom right: the quick heal ([4] use, [5] next) and the ready throwable ([G] throw, [6] next).
+	 * Built in code, so the Widget Blueprint needs nothing for it.
+	 */
+	UPROPERTY(EditAnywhere, Category = "Inventory UI|Quick Use")
+	bool bShowQuickUseBar = true;
+
+	/** Distance of the quick-use bar from the bottom right corner of the screen */
+	UPROPERTY(EditAnywhere, Category = "Inventory UI|Quick Use")
+	FVector2D QuickUseBarMargin = FVector2D(24.f, 24.f);
+
+	/** Size of the item icons in the quick-use bar */
+	UPROPERTY(EditAnywhere, Category = "Inventory UI|Quick Use", meta = (ClampMin = "16"))
+	float QuickUseIconSize = 48.f;
+
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
+
 	/** Size of the crosshair dot when the theme draws it */
 	UPROPERTY(EditAnywhere, Category = "Inventory UI", meta = (ClampMin = "1"))
 	float CrosshairSize = 6.f;
@@ -104,6 +123,39 @@ private:
 	void HandleItemUseEnded(UCoreItemData* ItemData, bool bCompleted);
 
 	void UnbindInventory();
+
+	// Quick-use bar
+	struct FQuickSlotWidgets
+	{
+		UBorder* Box = nullptr;
+		UImage* Icon = nullptr;
+		UTextBlock* Name = nullptr;
+		UTextBlock* Keys = nullptr;
+	};
+
+	/** Builds the bar on the HUD's Canvas Panel (once) */
+	void BuildQuickUseBar();
+
+	/** One slot: icon on the left, item name + count and key hints on the right */
+	FQuickSlotWidgets BuildQuickSlot(const FText& KeyHints);
+
+	/** Shows the current quick heal and ready throwable */
+	UFUNCTION()
+	void RefreshQuickUse();
+
+	void ShowQuickSlot(FQuickSlotWidgets& QuickSlot, const UCoreItemData* ItemData, const FText& EmptyText);
+
+	UFUNCTION()
+	void HandleBagItemChanged(int32 SlotId, EInventorySlotChange Change, const FInventoryItem& Item);
+
+	UPROPERTY(Transient)
+	TObjectPtr<UWidget> QuickUseBar;
+
+	FQuickSlotWidgets QuickHealSlot;
+	FQuickSlotWidgets QuickThrowSlot;
+
+	/** Seconds until the next quick-use refresh (health changes can change the automatic heal) */
+	float QuickUseRefreshTimer = 0.f;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInventoryComponent> InventoryComponent;

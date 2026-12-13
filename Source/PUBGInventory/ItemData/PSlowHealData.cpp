@@ -25,3 +25,12 @@ bool UPSlowHealData::ApplyEffect(UHealthComponent* Health) const
 {
 	return Health->AddBoost(BoostAmount) > 0.f;
 }
+
+UPSlowHealData::UPSlowHealData()
+{
+	bItemIsStackable = true;
+	ItemStackSize = 0;
+	ItemWeight = 4.f;
+	UseTime = 4.f;
+	AutoPickupLimit = 5;
+}

@@ -1,0 +1,5 @@
+Throwable detonate sounds, mixed for this project from CC0 (public domain) sources:
+- Kenney "Sci-Fi Sounds" (kenney.nl, CC0): low_frequency_explosion_000, explosion_crunch_000/003, thruster_fire_000, impact_metal_002
+- Kenney "Impact Sounds" (kenney.nl, CC0): impact_glass_heavy_000/002
+- Smoke hiss and stun ring are generated noise/tone.
+SFX_FragExplode = boom + crunch; SFX_SmokeHiss = pop + 4 s hiss; SFX_StunBang = bang + ringing; SFX_MolotovBurst = glass smash + fire whoosh.

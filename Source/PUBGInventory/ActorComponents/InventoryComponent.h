@@ -9,6 +9,7 @@
 #include "Enums/InventorySlotChange.h"
 #include "Enums/AmmoType.h"
 #include "Engine/TimerHandle.h"
+#include "ActorComponents/HealthComponent.h"
 #include "InventoryComponent.generated.h"
 
 class AItemDefinition;
@@ -18,6 +19,8 @@ class ABaseWeapon;
 class UCoreItemData;
 class UAudioComponent;
 class USoundBase;
+class UThrowableData;
+class UConsumableData;
 
 /** One slot in the bag: which item and how many */
 USTRUCT(BlueprintType)
@@ -55,6 +58,9 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnItemUseStarted, UCoreItemData*, 
 
 /** The use ended: bCompleted is false if it was cancelled or could not be applied */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnItemUseEnded, UCoreItemData*, ItemData, bool, bCompleted);
+
+/** The quick heal or the ready throwable was changed by the player (the HUD quick-use bar shows them) */
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnQuickSlotsChanged);
 
 
 UCLASS( ClassGroup=(Custom), meta=(BlueprintSpawnableComponent) )
@@ -253,10 +259,68 @@ public:
 	UFUNCTION()
 	void OnPlayerOverlapAmmo(AItemDefinition* AmmoItem);
 
-	// Throwable Functions (stored in the bag only; throwing is not part of this project yet)
+	// Throwable Functions
 
 	UFUNCTION()
 	void OnPlayerOverlapThrowable(AItemDefinition* ThrowableItem);
+
+	/** Makes this throwable the one G throws (bag: right-click > Use) */
+	UFUNCTION(BlueprintCallable, Category = "Inventory|Throwable")
+	void SetReadyThrowable(UThrowableData* ThrowableData);
+
+	/** The throwable G throws: the one made ready, or else the first throwable in the bag. Null if the bag has none. */
+	UFUNCTION(BlueprintPure, Category = "Inventory|Throwable")
+	UThrowableData* GetReadyThrowable() const;
+
+	/** Throws one of the ready throwable where the camera looks and removes it from the bag. False if there is none. */
+	UFUNCTION(BlueprintCallable, Category = "Inventory|Throwable")
+	bool ThrowReadyThrowable();
+
+	/** Makes the next (Direction 1) or previous (-1) kind of throwable in the bag the ready one */
+	UFUNCTION(BlueprintCallable, Category = "Inventory|Quick Use")
+	void CycleReadyThrowable(int32 Direction = 1);
+
+	/** Every kind of throwable in the bag, once each, in bag order */
+	UFUNCTION(BlueprintPure, Category = "Inventory|Quick Use")
+	TArray<UThrowableData*> GetThrowablesInBag() const;
+
+	// Quick heal (HUD quick-use bar and keys)
+
+	/** Every kind of heal and boost in the bag, once each: heals first (smallest first), then boosts (smallest first) */
+	UFUNCTION(BlueprintPure, Category = "Inventory|Quick Use")
+	TArray<UConsumableData*> GetHealsInBag() const;
+
+	/**
+	 * The heal the quick-use key uses: the one the player picked (while the bag still has it), otherwise the best
+	 * one for now: the smallest heal that brings health to its cap, else the biggest heal, else a boost. Null if none.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Inventory|Quick Use")
+	UConsumableData* GetQuickHeal() const;
+
+	/** Picks the next (1) or previous (-1) heal in the bag for the quick-use key */
+	UFUNCTION(BlueprintCallable, Category = "Inventory|Quick Use")
+	void CycleQuickHeal(int32 Direction = 1);
+
+	/** Starts using the quick heal (same as Use in the bag). False if there is none or it can't be used now. */
+	UFUNCTION(BlueprintCallable, Category = "Inventory|Quick Use")
+	bool UseQuickHeal();
+
+	/** The player changed the quick heal or the ready throwable */
+	UPROPERTY(BlueprintAssignable, Category = "Inventory|Events")
+	FOnQuickSlotsChanged OnQuickSlotsChanged;
+
+	/** Extra upward angle of the throw, in degrees, so it arcs */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Inventory|Throwable")
+	float ThrowUpAngle = 12.f;
+
+	// Armor
+
+	/**
+	 * Called by the Health Component for every hit: the vest (Body, Explosion) or the helmet (Head) takes off its
+	 * damage reduction and loses durability equal to the hit's damage. Broken armor (durability 0) absorbs nothing.
+	 * Returns the damage left for health.
+	 */
+	float AbsorbDamage(float Amount, EPUBGDamageType DamageType);
 
 	// Bag Storage Functions
 
@@ -538,6 +602,14 @@ private:
 
 	/** Stops the item use sound, if one is playing */
 	void StopUseSound();
+
+	/** Set by SetReadyThrowable */
+	UPROPERTY(Transient)
+	TObjectPtr<UThrowableData> ReadyThrowable;
+
+	/** Picked by CycleQuickHeal (null: choose automatically) */
+	UPROPERTY(Transient)
+	TObjectPtr<UConsumableData> QuickHeal;
 
 	/** Sound playing during the current item use */
 	UPROPERTY(Transient)

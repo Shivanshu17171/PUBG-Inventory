@@ -27,3 +27,12 @@ bool UPInstantHealData::ApplyEffect(UHealthComponent* Health) const
 {
 	return Health->Heal(TotalHeal, HealthCap) > 0.f;
 }
+
+UPInstantHealData::UPInstantHealData()
+{
+	bItemIsStackable = true;
+	ItemStackSize = 0;
+	ItemWeight = 2.f;
+	UseTime = 4.f;
+	AutoPickupLimit = 5;
+}

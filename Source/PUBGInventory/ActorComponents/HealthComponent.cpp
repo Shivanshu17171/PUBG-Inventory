@@ -2,6 +2,8 @@
 
 
 #include "ActorComponents/HealthComponent.h"
+#include "ActorComponents/InventoryComponent.h"
+#include "GameFramework/Actor.h"
 
 UHealthComponent::UHealthComponent()
 {
@@ -36,9 +38,16 @@ void UHealthComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActo
 	SetBoost(CurrentBoost - BoostDrainPerSecond * DeltaTime);
 }
 
-float UHealthComponent::ApplyDamage(float Amount)
+float UHealthComponent::ApplyDamage(float Amount, EPUBGDamageType DamageType)
 {
 	if (Amount <= 0.f || IsDead()) return 0.f;
+
+	// Armor first: the equipped vest or helmet takes part of the hit
+	if (UInventoryComponent* Inventory = GetOwner() ? GetOwner()->FindComponentByClass<UInventoryComponent>() : nullptr)
+	{
+		Amount = Inventory->AbsorbDamage(Amount, DamageType);
+		if (Amount <= 0.f) return 0.f;
+	}
 
 	const float Before = CurrentHealth;
 	SetHealth(CurrentHealth - Amount);

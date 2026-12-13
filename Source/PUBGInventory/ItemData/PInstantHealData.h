@@ -25,6 +25,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Heal", meta = (ClampMin = "1"))
 	float HealthCap = 75.f;
 
+	/** Starts as a bandage: 10 HP up to 75 in 4 s, weight 2, stacks without limit */
+	UPInstantHealData();
+
 	virtual void GetDetailLines(TArray<FText>& OutLines) const override;
 
 protected:

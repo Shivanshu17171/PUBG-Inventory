@@ -6,6 +6,16 @@
 #include "Components/ActorComponent.h"
 #include "HealthComponent.generated.h"
 
+/** What caused the damage: decides which armor piece (if any) absorbs part of it */
+UENUM(BlueprintType)
+enum class EPUBGDamageType : uint8
+{
+	Body,		// hit to the body: the vest absorbs
+	Head,		// hit to the head: the helmet absorbs
+	Explosion,	// frag grenade: the vest absorbs
+	Fire		// molotov fire: no armor helps
+};
+
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnHealthChanged, float, CurrentHealth, float, MaxHealth);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnBoostChanged, float, CurrentBoost, float, MaxBoost);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnDeath);
@@ -23,9 +33,12 @@ class PUBGINVENTORY_API UHealthComponent : public UActorComponent
 public:
 	UHealthComponent();
 
-	/** Takes health away (no armor yet). Returns the damage actually taken. */
+	/**
+	 * Takes health away. If the owner has an Inventory Component, the vest (Body, Explosion) or helmet (Head)
+	 * absorbs part of it and loses durability. Returns the damage actually taken.
+	 */
 	UFUNCTION(BlueprintCallable, Category = "Health")
-	float ApplyDamage(float Amount);
+	float ApplyDamage(float Amount, EPUBGDamageType DamageType = EPUBGDamageType::Body);
 
 	/**
 	 * Heals up to HealthCap (<= 0 means MaxHealth). Never lowers health.
